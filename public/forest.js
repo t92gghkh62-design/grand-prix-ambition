@@ -946,6 +946,7 @@
       for (const a of this.rockLife || []) out.push([a.n, NAMES[a.kind], 1.2]);
       for (const n of this.pondLife || []) if (n.visible !== false) out.push([n, NAMES[n.anim.kind] || 'Teichbewohner', .3]);
       for (const c of this.crowd || []) out.push([c.node, c.name || (c.group.arena ? 'Fan im Zielgelände' : 'Fan am Wegrand'), 1.6]);
+      for (const p of this.advPick || []) out.push(p);   // Figuren aus advent.js (Herzensdame, Muskelprotze)
       for (const f of this.farmLife || []) out.push([f.node, Forest.FARM_NAMES[f.kind] || 'Hoftier', .8]);
       for (const h of this.hikers || []) out.push([h.node, h.name || 'Wanderer', 1.6]);
       for (const a of this.sceneActors || []) out.push([a.node, a.name, 1.6]);

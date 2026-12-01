@@ -167,7 +167,7 @@
     if (this.hikers) this.hikers = this.hikers.filter(h => !h.chlaus);
     if (this.advObsList && this.advObsList.length) { const rm = new Set(this.advObsList); for (const [k, l] of this.obs) this.obs.set(k, l.filter(o => !rm.has(o))); }
     if (this.farm && this.farm.blocks) this.farm.blocks = this.farm.blocks.filter(b => !b.advent);
-    this.advStatic = []; this.advDyn = []; this.advUpd = []; this.advFocus = {}; this.advObsList = [];
+    this.advStatic = []; this.advDyn = []; this.advUpd = []; this.advFocus = {}; this.advObsList = []; this.advPick = [];
     const P = this.path, H = (x, z) => this.height(x, z), self = this, R = rng(1225);
     const obs = (id, x, z, r) => { this.addObs(x, z, r); for (const l of this.obs.values()) { const o = l[l.length - 1]; if (o && o[0] === x && o[1] === z && o[2] === r && !this.advObsList.includes(o)) this.advObsList.push(o); } };
     const CAM = { wut: [4.5, 1], bank: [4.5, .6], gabel: [6, 1.5], kranz: [3.2, .8], 1: [16, 3], 2: [6, 1.2], 3: [4, 1.5], 4: [16, 3], 5: [4.5, .6], 6: [5, .6], 7: [14, 1], 8: [9, 1], 9: [9, 1], 10: [8, 1.2], 11: [8, 1.5], 12: [8, .8], 13: [8, 1.3], 14: [7, 1], 15: [9, .6], 16: [9, 2], 17: [20, 1], 18: [8, 1.3], 19: [8, 1.3], 20: [16, 1], 21: [18, 1.5], 22: [9, 1.5], 23: [60, 0], 24: [26, 5] };
@@ -181,33 +181,37 @@
     const flame = (x, y, z, s) => new Node(G.sphere(.03 * s, 6, 4), '#ffb02e', { emis: 1 }).at(x, y, z);
     const flick = f => t => { const k = .85 + Math.sin(t * 13 + f.ph) * .12 + Math.sin(t * 29 + f.ph * 2) * .06; f.scl = [k, 1.1 + (k - .85) * 2.2, k]; };
 
-    // ===== Wütende Frau mit Locken am Streckenrand (ganzjährig) =====
+    // ===== Herzensdame mit Locken zwischen den Pilzen am Streckenrand (ganzjährig) =====
     { const pref = sideAt(P, .35, 1, 8.8), sp = this.advSpot(pref[0], pref[1], .5, { track: 7.9 });
       if (sp) { const [x, z] = sp, q = P.at(.35), yaw = Math.atan2(-(q.p[2] - z), q.p[0] - x);
-        const w = dyn(person({ suit: '#7b2cbf', suit2: '#7b2cbf', pattern: 'solid', hat: 'none', hair: 'curly', hairColor: '#8a3b1f', skin: '#f2c9a8', pants: '#2d3a55' }, 'wave', 1.05));
+        const w = dyn(person({ suit: '#ff8fab', suit2: '#ff8fab', pattern: 'solid', hat: 'none', hair: 'curly', hairColor: '#8a3b1f', skin: '#f2c9a8', pants: '#5a4a7a' }, 'wave', 1.05));
         w.pos = [x, H(x, z), z]; w.rot = [0, yaw, 0]; obs('wut', x, z, .45);
-        // Gesicht: steil nach innen abfallende Brauen, Zornesfalte, heruntergezogene Mundwinkel, rote Wangen
-        const hd = w.anim.head, br = '#4a2412';
-        for (const sd of [-1, 1]) hd.add(N(G.box(.025, .03, .11), br, .178, .3, sd * .075).rotate(-sd * .55, 0, 0), sph(.045, '#ff6b6b', .15, .15, sd * .13));
-        hd.add(N(G.box(.01, .05, .012), '#c98e7a', .2, .27, 0), N(G.box(.03, .035, .12), '#f2c9a8', .197, .1, 0),
-          N(G.box(.02, .022, .06), '#6b1f1f', .205, .1, .035).rotate(.5, 0, 0), N(G.box(.02, .022, .06), '#6b1f1f', .205, .1, -.035).rotate(-.5, 0, 0));
-        // Dampfwölkchen aus den Ohren
-        const puffs = []; for (let i = 0; i < 6; i++) { const p = dyn(new Node(G.sphere(.07, 6, 4), '#f1f3f5', { alpha: .7 })); p.ph = i / 6; p.sd = i % 2 ? 1 : -1; puffs.push(p); }
+        // Gesicht: sanft geschwungene Brauen, breites Lächeln, rosige Wangen, Blume im Haar
+        const hd = w.anim.head, br = '#6b3a1f';
+        for (const sd of [-1, 1]) hd.add(N(G.box(.02, .02, .1), br, .176, .305, sd * .08).rotate(sd * .18, 0, 0), sph(.042, '#ffadc0', .15, .15, sd * .13));
+        hd.add(N(G.box(.03, .035, .12), '#f2c9a8', .197, .1, 0),
+          N(G.box(.02, .02, .065), '#b23a48', .205, .095, .035).rotate(-.45, 0, 0), N(G.box(.02, .02, .065), '#b23a48', .205, .095, -.035).rotate(.45, 0, 0), N(G.box(.012, .012, .03), '#ffffff', .207, .1, 0));
+        for (let i = 0; i < 5; i++) { const a2 = i / 5 * PI * 2; hd.add(sph(.03, '#ffffff', .02 + Math.cos(a2) * .035, .4, -.17 + Math.sin(a2) * .035)); } hd.add(sph(.025, '#ffd23f', .03, .41, -.17));
+        // Herzchen steigen auf
+        const heart = () => { const n = new Node(); n.add(N(G.sphere(.05, 7, 5), '#ff4d6d', 0, .03, .035), N(G.sphere(.05, 7, 5), '#ff4d6d', 0, .03, -.035), N(G.cyl(0, .07, .1, 4), '#ff4d6d', 0, -.03, 0).rotate(PI, 0, 0).scale(.7, 1, 1));
+          const m = merge(n); m.emis = .35; return m; };
+        const hearts = []; for (let i = 0; i < 5; i++) { const h2 = dyn(heart()); h2.ph = i / 5; h2.sd = i % 2 ? 1 : -1; hearts.push(h2); }
         // Sprechblase ab und zu
         if (!this.angryEl) { this.angryEl = document.createElement('div'); this.angryEl.className = 'say'; this.angryEl.style.opacity = '0'; this.layer.appendChild(this.angryEl); }
-        const el = this.angryEl, SAY = ['Grrr! 😤', 'Wo bleiben die Termine?! 😠', 'Gas geben! 💢', 'So nicht! 😡', 'Hopp jetzt! 😤'];
+        const el = this.angryEl, SAY = ['Ihr schafft das! 💖', 'Ich glaub an euch! 🥰', 'Jeder Termin zählt! 💕', 'Super gemacht! 🌸', 'Ihr seid ein tolles Team! 😊'];
         this.advUpd.push(t => { const A = w.anim, c = Math.cos(yaw), s = Math.sin(yaw);
-          A.legs.forEach((l, i) => { l.rot[2] = Math.max(0, Math.sin(t * 7 + i * PI)) * .35; });                      // Stampfen
-          A.bob.pos[1] = Math.abs(Math.sin(t * 7)) * .04; A.upper.rot = [Math.sin(t * 7) * .06, 0, -.08];
-          if (A.wave) A.wave.rot = [Math.sin(t * 16) * .35 - .25, 0, 0];                                         // Faust schütteln
-          A.head.rot = [Math.sin(t * 9) * .08, Math.sin(t * 2.3) * .35, -.05];                                    // Kopfschütteln
-          const hy = w.pos[1] + 1.55;   // Ohrenhöhe (+0.3)
-          puffs.forEach(p => { const f = (t * .8 + p.ph) % 1, ex = p.sd * .25 * 1.05; p.pos = [w.pos[0] + s * ex * (1 + f * .8), hy - .2 + f * .7, w.pos[2] + c * ex * (1 + f * .8)]; const k = .5 + f * 1.3; p.scl = [k, k, k]; p.alpha = .7 * (1 - f); });
-          const cyc = t % 16, on = cyc < 4, sp2 = (() => { try { return this.r.project([w.pos[0], hy + .6, w.pos[2]]); } catch (e) { return null; } })(), Wd = this.canvas.clientWidth, Hd = this.canvas.clientHeight;
+          A.legs.forEach(l => { l.rot[2] = 0; });
+          A.bob.pos[1] = Math.abs(Math.sin(t * 1.4)) * .02; A.upper.rot = [Math.sin(t * 1.4) * .04, 0, 0];               // sanftes Wiegen
+          if (A.wave) A.wave.rot = [Math.sin(t * 3.2) * .35 - .1, 0, 0];                                              // freundliches Winken
+          A.head.rot = [.12 + Math.sin(t * .9) * .05, Math.sin(t * .5) * .25, 0];                                    // Kopf leicht geneigt
+          const hy = w.pos[1] + 1.75;
+          hearts.forEach(h2 => { const f = (t * .3 + h2.ph) % 1, sw = Math.sin(f * 9 + h2.ph * 6) * .15; h2.pos = [w.pos[0] + s * (h2.sd * .2 + sw), hy + f * 1.4, w.pos[2] + c * (h2.sd * .2 + sw)];
+            h2.rot = [0, yaw + PI / 2 + Math.sin(t * 2 + h2.ph * 6) * .4, 0]; const k = .7 + Math.sin(f * PI) * .5; h2.scl = [k, k, k]; h2.alpha = Math.min(1, (1 - f) * 2.5); });
+          const cyc = t % 16, on = cyc < 4, sp2 = (() => { try { return this.r.project([w.pos[0], hy + .4, w.pos[2]]); } catch (e) { return null; } })(), Wd = this.canvas.clientWidth, Hd = this.canvas.clientHeight;
           const kk = Math.floor(t / 16); if (el.k !== kk) { el.k = kk; el.textContent = SAY[kk % SAY.length]; }
           if (!sp2 || sp2[0] < -40 || sp2[0] > Wd + 40 || sp2[1] < -20 || sp2[1] > Hd + 20 || Math.hypot(this.cam.target[0] - x, this.cam.target[2] - z) > 40) { el.style.opacity = '0'; return; }
           el.style.transform = `translate(${sp2[0]}px,${sp2[1]}px) translate(-50%,-100%)`; el.style.opacity = on ? String(Math.min(1, cyc * 3, (4 - cyc) * 3)) : '0'; });
-        focus('wut', w, 'Wütende Frau'); this.angry = w; } }
+        focus('wut', w, 'Herzensdame'); this.angry = w; this.advPick.push([w, 'Herzensdame', 1.6]); } }
 
     // ===== Muskelprotze beim Bauernhof (ganzjährig) =====
     if (this.farm) { const F = this.farm, SK = '#d9a07a', ts = this.path.at(.5);
@@ -248,7 +252,7 @@
             setSeg(r.u, S2, E); setSeg(r.f, E, Hh); r.sh.pos = S2; r.el.pos = E; r.hd.pos = Hh; r.bi.pos = [(S2[0] + E[0]) / 2 + .02, (S2[1] + E[1]) / 2 + .02, (S2[2] + E[2]) / 2]; r.bi.scl = strain ? [1.15, 1.15, 1.15] : [1, 1, 1]; }
           bar.pos = [hx, -.02, 0];
           for (const l of A.legs) l.rot = [0, 0, -1.25]; });
-        focus('bank', holder, 'Bankdrücker'); this.bencher = holder; }
+        focus('bank', holder, 'Bankdrücker'); this.bencher = holder; this.advPick.push([holder, 'Bankdrücker', 1]); }
       // 2) Grosser Muskelprotz mit Mistgabel
       const pf = F.w(14.5, 3), sp2 = this.advSpot(pf[0], pf[1], .6, { step: .6 });
       if (sp2) { const [x, z] = sp2, yaw = faceTrack(x, z), g = dyn(person({ suit: SK, suit2: SK, skin: '#c98e62', pattern: 'solid', hat: 'none', hair: 'long', hairColor: '#3b2a1e', pants: '#4a5a3a' }, 'fork', 1.32));
@@ -256,7 +260,7 @@
         g.pos = [x, H(x, z), z]; g.rot = [0, yaw, 0]; g.scl = [1.32, 1.32, 1.45]; obs('gabel', x, z, .6);
         this.advUpd.push(t => { const A = g.anim, w = t % 12, lift = w > 8 && w < 10.5 ? Math.sin((w - 8) / 2.5 * PI) : 0;   // ab und zu Heu stemmen
           Mo.animatePerson(g, t, false, 0, Math.sin(t * .3) * .4); A.upper.rot = [0, 0, -lift * .35]; A.bob.pos[1] = Math.sin(t * 1.2) * .01; });
-        focus('gabel', g, 'Muskelprotz mit Mistgabel'); this.forkman = g; } }
+        focus('gabel', g, 'Muskelprotz mit Mistgabel'); this.forkman = g; this.advPick.push([g, 'Muskelprotz mit Mistgabel', 2.1]); } }
 
     // ===== Adventskranz beim Pingpong-Tisch (ab 1. Advent) =====
     if (st.wreath && this.games) { const gm = this.games, pref = gm.w(-4, 3.3);
