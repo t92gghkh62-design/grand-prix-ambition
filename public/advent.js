@@ -136,6 +136,32 @@
   }
   function shadeHex(h, f) { const n = parseInt(h.slice(1), 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.round(v * f)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); }
 
+  // ---------- Polizeiauto (Blick +X), Blaulichter separat zum Blinken ----------
+  function policeCar() {
+    const s = new Node(), W = '#f4f5f7', BL = '#1d4ed8', YE = '#d4ff3a', D = '#1b1f2a';
+    s.add(box(4.4, .62, 1.8, W, 0, .55, 0), box(1.3, .2, 1.78, W, 1.55, .92, 0), box(2.5, .62, 1.62, W, -.25, 1.17, 0));
+    s.add(N(G.box(.06, .5, 1.5), D, .98, 1.16, 0).rotate(0, 0, -.55), N(G.box(.06, .45, 1.45), D, -1.5, 1.16, 0).rotate(0, 0, .4));          // Front-, Heckscheibe
+    for (const sd of [-1, 1]) { s.add(box(1.05, .42, .02, D, .3, 1.2, sd * .815), box(1.0, .42, .02, D, -.85, 1.2, sd * .815));             // Seitenscheiben
+      for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) s.add(box(.36, .14, .02, (i + j) % 2 ? BL : YE, -1.98 + i * .36, .44 + j * .14, sd * .905));   // Leuchtstreifen
+      const pl = Mo.plate('POLIZEI', .028, BL, 4); pl.pos = [-.1, .8, sd * .912]; pl.rot = [0, sd > 0 ? 0 : PI, 0]; s.add(pl);
+      for (const wx of [1.35, -1.35]) s.add(N(G.cyl(.34, .34, .24, 12), '#1b1b1b', wx, .34, sd * .82).rotate(PI / 2, 0, 0), N(G.cyl(.18, .18, .25, 8), '#c0c7cf', wx, .34, sd * .82).rotate(PI / 2, 0, 0));
+      s.add(box(.05, .14, .32, '#fff3c4', 2.2, .72, sd * .6), box(.05, .14, .3, '#c1121f', -2.2, .74, sd * .62)); }
+    s.add(box(.12, .14, 1.82, '#2b2b2b', 2.22, .36, 0), box(.12, .14, 1.82, '#2b2b2b', -2.22, .36, 0), box(.36, .1, 1.3, '#2b2b2b', -.25, 1.53, 0));
+    { const pl = Mo.plate('POLIZEI', .022, BL, 3); pl.pos = [-.25, 1.49, 0]; pl.rot = [-PI / 2, 0, 0]; s.add(pl); }
+    const root = new Node(); root.add(merge(s), N(G.cyl(1, 1, .01, 12), '#000000', 0, .02, 0, { alpha: .25 }).scale(2.4, 1, 1.1));
+    const lights = [-1, 1].map(sd => { const g = new Node(); g.add(N(G.box(.3, .13, .55), '#2f6bff', -.25, 1.64, sd * .33, { emis: 1 }), N(G.sphere(.55, 8, 6), '#3d7bff', -.25, 1.7, sd * .33, { emis: 1, alpha: .28 })); root.add(g); return g; });
+    const dark = [-1, 1].map(sd => { const n = N(G.box(.3, .12, .55), '#16245a', -.25, 1.63, sd * .33); root.add(n); return n; });
+    root.anim = { lights, dark }; return root;
+  }
+  const blinkCar = (car, t, off) => { const k = Math.floor((t + off) * 6) % 4; car.anim.lights[0].visible = k === 0 || k === 2 ? true : false; car.anim.lights[1].visible = k === 1 || k === 3; };
+  // Sprechblase über einer Figur (im Kamera-Umkreis), Text-Wechsel optional
+  function bubbleFor(fo, getPos, texts, per, dur, off) { const el = document.createElement('div'); el.className = 'say'; el.style.opacity = '0'; fo.layer.appendChild(el); fo.advEls.push(el);
+    return t => { const p = getPos(); if (!p) { el.style.opacity = '0'; return; } const cyc = (t + (off || 0)) % per, on = cyc < dur, kk = Math.floor((t + (off || 0)) / per), tx = typeof texts === 'function' ? texts() : texts[kk % texts.length];
+      if (el.textContent !== tx) el.textContent = tx;
+      let s = null; try { s = fo.r.project(p); } catch (e) { s = null; } const Wd = fo.canvas.clientWidth, Hd = fo.canvas.clientHeight;
+      if (!s || s[0] < -40 || s[0] > Wd + 40 || s[1] < -20 || s[1] > Hd + 20 || Math.hypot(fo.cam.target[0] - p[0], fo.cam.target[2] - p[2]) > 45) { el.style.opacity = '0'; return; }
+      el.style.transform = `translate(${s[0]}px,${s[1]}px) translate(-50%,-100%)`; el.style.opacity = on ? String(Math.min(1, cyc * 3, (dur - cyc) * 3)) : '0'; }; }
+
   // ---------- Bauplatz-Suche ----------
   Fo.prototype.advFree = function (x, z, r, o = {}) {
     const P = this.path, MS = this.massif, PP = this.podPlan, S = this.stream, gm = this.games;
@@ -167,6 +193,7 @@
     if (this.hikers) this.hikers = this.hikers.filter(h => !h.chlaus);
     if (this.advObsList && this.advObsList.length) { const rm = new Set(this.advObsList); for (const [k, l] of this.obs) this.obs.set(k, l.filter(o => !rm.has(o))); }
     if (this.farm && this.farm.blocks) this.farm.blocks = this.farm.blocks.filter(b => !b.advent);
+    (this.advEls || []).forEach(e => e.remove()); this.advEls = [];
     this.advStatic = []; this.advDyn = []; this.advUpd = []; this.advFocus = {}; this.advObsList = []; this.advPick = [];
     const P = this.path, H = (x, z) => this.height(x, z), self = this, R = rng(1225);
     const obs = (id, x, z, r) => { this.addObs(x, z, r); for (const l of this.obs.values()) { const o = l[l.length - 1]; if (o && o[0] === x && o[1] === z && o[2] === r && !this.advObsList.includes(o)) this.advObsList.push(o); } };
@@ -212,6 +239,59 @@
           if (!sp2 || sp2[0] < -40 || sp2[0] > Wd + 40 || sp2[1] < -20 || sp2[1] > Hd + 20 || Math.hypot(this.cam.target[0] - x, this.cam.target[2] - z) > 40) { el.style.opacity = '0'; return; }
           el.style.transform = `translate(${sp2[0]}px,${sp2[1]}px) translate(-50%,-100%)`; el.style.opacity = on ? String(Math.min(1, cyc * 3, (4 - cyc) * 3)) : '0'; });
         focus('wut', w, 'Herzensdame'); this.angry = w; this.advPick.push([w, 'Herzensdame', 1.6]); } }
+
+    // ===== Polizeieinsatz beim Bauernhof: Fehlalarm (die Handwerker waren's) =====
+    if (this.farm) { const F = this.farm, FY = F.level;
+      const farmNode = () => { const n = new Node().at(F.x, FY, F.z); n.rot = [0, F.yaw, 0]; return n; };
+      const scene = dyn(farmNode()), cars = [];
+      // zwei Polizeiautos, mit Blaulicht vor die Scheune gefahren (ausserhalb des Zauns)
+      [[14.4, -2.2, PI - .35], [15.4, -7.4, PI + .3]].forEach(([u, v, ry], i) => { const [wx, wz] = F.w(u, v), sp = this.advSpot(wx, wz, 2.2, { farm: true, step: .5, track: 7.6 });
+        if (!sp) return; const car = dyn(policeCar()); car.pos = [sp[0], H(sp[0], sp[1]), sp[1]]; car.rot = [0, F.yaw + ry, 0]; cars.push(car); obs('polizei', sp[0], sp[1], 2.2);
+        this.advPick.push([car, 'Polizeiauto', 1]); if (i === 0) this.policeCar = car; });
+      // Alarm-Signalleuchte auf dem Scheunendach (blinkt orange)
+      const bc = new Node().at(6.5, 7.58, -1.5); bc.add(box(.4, .12, .4, '#2b2b2b', 0, 0, 0), N(G.cyl(.15, .15, .05, 10), '#3a3a3a', 0, .08, 0));
+      const lamp = N(G.dome(.16, 10, 5), '#ff7a00', 0, .1, 0, { emis: 1 }), lampOff = N(G.dome(.16, 10, 5), '#7a3a10', 0, .1, 0), refl = N(G.box(.04, .14, .26), '#ffe2b0', 0, .18, 0, { emis: 1 }), halo = N(G.sphere(.9, 8, 6), '#ff8a1a', 0, .2, 0, { emis: 1, alpha: .3 });
+      bc.add(lamp, lampOff, refl, halo); scene.add(bc);
+      // Bauer vor dem Hauseingang, zwei Polizistinnen hören zu
+      const POL = { suit: '#1d2b4f', suit2: '#1d2b4f', pattern: 'solid', hat: 'cap', pants: '#1d2b4f' };
+      const fig = (look, kind, u, v, face, sc) => { const p = person(look, kind, sc || 1); p.pos = [u, 0, v]; p.rot = [0, face, 0]; scene.add(p); const bl = [u, v, .5]; bl.advent = true; F.blocks.push(bl); return p; };
+      const farmer = fig({ suit: '#3a6fb0', suit2: '#ffffff', pattern: 'checker', hat: 'none', hair: 'short', hairColor: '#7a7a7a', skin: '#e8b48f', pants: '#3b3b3b' }, 'wave', -5.5, 1.55, -PI / 2 - .15, 1.02);
+      beard(farmer, '#8a8a8a');
+      const p1 = fig({ ...POL, hair: 'ponytail', hairColor: '#d9b45a', skin: '#f2c9a8' }, 'stand', -6.55, 2.75, PI / 2 - .55), p2 = fig({ ...POL, hair: 'bun', hairColor: '#3b2a1e', skin: '#c98e62' }, 'stand', -5.0, 2.95, PI / 2 + .45);
+      for (const p of [p1, p2]) { const hd = p.anim.head; hd.add(N(G.box(.02, .07, .07), '#ffd23f', .22, .62, 0));          // Abzeichen an der Mütze
+        p.anim.bob.add(N(G.cyl(.25, .25, .07, 12), '#111111', 0, .66, 0), N(G.box(.02, .07, .05), '#ffd23f', .2, 1.0, .09), N(G.box(.04, .1, .07), '#111111', .02, .63, -.24), N(G.box(.2, .05, .02), '#e8e8e8', .2, 1.06, -.09)); }
+      p2.anim.bob.add(N(G.box(.12, .16, .02), '#f4f1ea', .32, .78, .2), N(G.box(.12, .02, .021), '#1d2b4f', .32, .84, .2));   // Notizblock
+      this.advUpd.push(t => { cars.forEach((c, i) => blinkCar(c, t, i * .37));
+        const on = Math.floor(t * 2.4) % 2 === 0; lamp.visible = on; lampOff.visible = !on; halo.visible = on; refl.rot = [0, t * 6, 0];
+        Mo.animatePerson(farmer, t, false, 0, Math.sin(t * .8) * .2); if (farmer.anim.wave) farmer.anim.wave.rot = [Math.sin(t * 2.2) * .5 - .2, 0, 0];   // erklärt mit Handbewegung
+        Mo.animatePerson(p1, t + 1, false, 0, Math.sin(t * .6) * .15); Mo.animatePerson(p2, t + 2, false, 0, -.2 + Math.sin(t * .4) * .1); p1.anim.head.rot[0] = Math.sin(t * .7) > .6 ? .08 : 0; });
+      const fw = F.w(-5.5, 1.55);
+      this.advUpd.push(bubbleFor(this, () => [fw[0], FY + 2.25, fw[1]], ['Es war nur ein Fehlalarm, es waren die Handwerker! 😅'], 11, 7, 0));
+      this.advUpd.push(bubbleFor(this, () => { const q = F.w(-5.8, 2.85); return [q[0], FY + 2.2, q[1]]; }, ['Alles klar – wir nehmen es zu Protokoll. 📝', 'Dann schalten wir den Alarm ab! 🚨'], 22, 3.5, -7.5));
+      const fp = F.w(-5.6, 2.6), fn = new Node().at(fp[0], FY, fp[1]); fn.camDist = 7; fn.camH = 1.3; focus('polizei', fn, 'Polizeieinsatz beim Bauernhof');
+      this.advPick.push([fn, 'Polizeieinsatz beim Bauernhof', 1.6]); }
+
+    // ===== Fan feuert die/den Letzten an =====
+    { let fan = null, fanFor = null, tx = '';
+      const make = r => { const nm = r.data.name || '', ini = (r.data.look && r.data.look.initials) || nm.split(/\s+/).map(s => s[0] || '').join('').slice(0, 2).toUpperCase();
+        const p = Mo.person({ suit: '#ff006e', suit2: '#ffd23f', pattern: 'racing', hat: 'party', hair: 'afro', hairColor: '#3b2a1e', skin: '#9a6440', pants: '#2d3a55' }, 'sign', `HOPP ${ini}!`, '#ff006e'); p.cull = 2.5; return p; };
+      const slot = this.advDyn.length; this.advDyn.push(new Node());
+      const proxy = new Node(); this.advPick.push([proxy, 'Fan der/des Letzten', 2]); this.advUpd.push(() => { if (fan) proxy.pos = fan.pos; });
+      this.advUpd.push((t, dt) => { const R0 = [...this.racers.values()].filter(r => !r.done && r.data); if (!R0.length) { this.advDyn[slot] = new Node(); fan = null; return; }
+        const last = R0.sort((a, b) => a.data.pct - b.data.pct || (b.data.reachedAt || 0) - (a.data.reachedAt || 0))[0];
+        if (fanFor !== last.id || !fan) { const old = fan; fan = make(last); fanFor = last.id; tx = (last.data.name || '').split(/\s+/)[0];
+          if (old) { fan.pos = old.pos.slice(); fan.rot = old.rot.slice(); fan.placed = true; } this.advDyn[slot] = fan; this.lastFan = fan; this.lastFanFor = last.id; }
+        // Platz neben dem Fahrzeug, aussen neben dem Wanderweg
+        const T = this.path.total, tc = Math.min(.99, last.cur + 1.2 / T); let want = fan.want;
+        if (!want || Math.abs(fan.wantT - tc) > .004) { want = null;
+          for (const off of [8.3, 8.9, 9.5, 10.1]) { for (const sd of (last.lane > 0 ? [1, -1] : [-1, 1])) { const [x, z] = sideAt(this.path, tc, sd, off); if (this.advFree(x, z, .35, { track: 7.6, farm: true, games: true, rocks: true })) { want = [x, z]; break; } } if (want) break; }
+          if (!want) { const [x, z] = sideAt(this.path, tc, last.lane > 0 ? 1 : -1, 8.3); want = [x, z]; } fan.want = want; fan.wantT = tc; }
+        if (!fan.placed) { fan.pos = [want[0], this.height(want[0], want[1]), want[1]]; fan.placed = true; }
+        const dx = want[0] - fan.pos[0], dz = want[1] - fan.pos[2], d = Math.hypot(dx, dz), step = 2.6 * dt, walking = d > .15;
+        if (walking) { const k = Math.min(1, step / d); fan.pos[0] += dx * k; fan.pos[2] += dz * k; fan.rot = [0, Math.atan2(-dz, dx), 0]; }
+        else { const cp = last.node.pos; let yw = Math.atan2(-(cp[2] - fan.pos[2]), cp[0] - fan.pos[0]) - fan.rot[1]; while (yw > PI) yw -= 2 * PI; while (yw < -PI) yw += 2 * PI; fan.rot[1] += yw * Math.min(1, dt * 4); }
+        fan.pos[1] = this.height(fan.pos[0], fan.pos[2]); Mo.animatePerson(fan, t, walking, walking ? 0 : .9, 0); });
+      this.advUpd.push(bubbleFor(this, () => this.lastFan ? [this.lastFan.pos[0], this.lastFan.pos[1] + 2.6, this.lastFan.pos[2]] : null, () => `Hopp ${tx}, du schaffsch das! 💪`, 14, 5, 3)); }
 
     // ===== Muskelprotze beim Bauernhof (ganzjährig) =====
     if (this.farm) { const F = this.farm, SK = '#d9a07a', ts = this.path.at(.5);
