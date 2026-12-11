@@ -197,7 +197,7 @@
     this.advStatic = []; this.advDyn = []; this.advUpd = []; this.advFocus = {}; this.advObsList = []; this.advPick = [];
     const P = this.path, H = (x, z) => this.height(x, z), self = this, R = rng(1225);
     const obs = (id, x, z, r) => { this.addObs(x, z, r); for (const l of this.obs.values()) { const o = l[l.length - 1]; if (o && o[0] === x && o[1] === z && o[2] === r && !this.advObsList.includes(o)) this.advObsList.push(o); } };
-    const CAM = { wut: [4.5, 1], bank: [4.5, .6], gabel: [6, 1.5], kranz: [3.2, .8], 1: [16, 3], 2: [6, 1.2], 3: [4, 1.5], 4: [16, 3], 5: [4.5, .6], 6: [5, .6], 7: [14, 1], 8: [9, 1], 9: [9, 1], 10: [8, 1.2], 11: [8, 1.5], 12: [8, .8], 13: [8, 1.3], 14: [7, 1], 15: [9, .6], 16: [9, 2], 17: [20, 1], 18: [8, 1.3], 19: [8, 1.3], 20: [16, 1], 21: [18, 1.5], 22: [9, 1.5], 23: [60, 0], 24: [26, 5] };
+    const CAM = { padel: [13, 1], suff: [6, 1], brau: [6, 1.2], wut: [4.5, 1], bank: [4.5, .6], gabel: [6, 1.5], kranz: [3.2, .8], 1: [16, 3], 2: [6, 1.2], 3: [4, 1.5], 4: [16, 3], 5: [4.5, .6], 6: [5, .6], 7: [14, 1], 8: [9, 1], 9: [9, 1], 10: [8, 1.2], 11: [8, 1.5], 12: [8, .8], 13: [8, 1.3], 14: [7, 1], 15: [9, .6], 16: [9, 2], 17: [20, 1], 18: [8, 1.3], 19: [8, 1.3], 20: [16, 1], 21: [18, 1.5], 22: [9, 1.5], 23: [60, 0], 24: [26, 5] };
     // Kamera blickt von der Strecke her auf den Gegenstand (dort ist es frei)
     const camFor = (d, n) => { const c = CAM[d]; if (c && !n.anim) { n.camDist = c[0]; n.camH = c[1]; } else if (c) n.camDist = c[0];
       if (!n.anim && d !== 23) { let bd = 1e9, bp = null; for (let i = 0; i <= 200; i++) { const q = P.at(i / 200), dd = Math.hypot(q.p[0] - n.pos[0], q.p[2] - n.pos[2]); if (dd < bd) { bd = dd; bp = q.p; } }
@@ -292,6 +292,105 @@
         else { const cp = last.node.pos; let yw = Math.atan2(-(cp[2] - fan.pos[2]), cp[0] - fan.pos[0]) - fan.rot[1]; while (yw > PI) yw -= 2 * PI; while (yw < -PI) yw += 2 * PI; fan.rot[1] += yw * Math.min(1, dt * 4); }
         fan.pos[1] = this.height(fan.pos[0], fan.pos[2]); Mo.animatePerson(fan, t, walking, walking ? 0 : .9, 0); });
       this.advUpd.push(bubbleFor(this, () => this.lastFan ? [this.lastFan.pos[0], this.lastFan.pos[1] + 2.6, this.lastFan.pos[2]] : null, () => `Hopp ${tx}, du schaffsch das! 💪`, 14, 5, 3)); }
+
+    // ===== Padelplatz mit zwei Spielenden =====
+    { const CW = 5.2, CL = 10; let best = null, bestD = 1e9;
+      // freie Fläche für das Feld suchen (alle Rasterpunkte frei), möglichst nahe an der Strecke; Ergebnis merken (Suche nur einmal)
+      if (this.padelSpot === undefined) { this.padelSpot = null;
+        for (let gx = -54; gx <= 54; gx += 3) for (let gz = -76; gz <= 44; gz += 3) { const dP = P.dist(gx, gz); if (dP < 12 || dP > 26 || dP >= bestD) continue;
+          for (const yaw0 of [0, PI / 4, PI / 2, 3 * PI / 4]) { const c = Math.cos(yaw0), s = Math.sin(yaw0); let ok = true;
+            for (let u = -CL / 2 - .5; u <= CL / 2 + .5 && ok; u += 1.5) for (let v = -CW / 2 - .5; v <= CW / 2 + .5 && ok; v += 1.5) { const x = gx + u * c + v * s, z = gz - u * s + v * c; if (!this.advFree(x, z, .45, { track: 7.6 })) ok = false; }
+            if (ok) { this.padelSpot = [gx, gz, yaw0]; bestD = dP; break; } } } }
+      best = this.padelSpot;
+      if (best) { const [cx, cz, yaw0] = best, TURF = '#2f6fd6', LN = '#ffffff', MET = '#1f3b2b';
+        let y0 = -1e9; { const c = Math.cos(yaw0), s = Math.sin(yaw0); for (let u = -CL / 2 - .3; u <= CL / 2 + .3; u += .7) for (let v = -CW / 2 - .3; v <= CW / 2 + .3; v += .7) y0 = Math.max(y0, H(cx + u * c + v * s, cz - u * s + v * c)); }   // Feld als ebene Plattform über dem Gelände
+        const it = item(cx, y0, cz, yaw0);
+        it.s.add(box(CL + .4, 1.5, CW + .4, '#3a3f45', 0, -.72, 0), box(CL, .03, CW, TURF, 0, .075, 0));
+        for (const v of [-CW / 2 + .03, CW / 2 - .03]) it.s.add(box(CL, .012, .05, LN, 0, .095, v));
+        for (const u of [-CL / 2 + .03, CL / 2 - .03, -CL * .3, CL * .3]) it.s.add(box(.05, .012, CW, LN, u, .095, 0));
+        for (const sd of [-1, 1]) it.s.add(box(CL * .3, .012, .05, LN, sd * CL * .15, .095, 0));
+        it.s.add(box(.04, .9, CW, '#222222', 0, .5, 0).scale(1, 1, 1), box(.06, .06, CW + .1, LN, 0, .95, 0));
+        for (const v of [-CW / 2 - .05, CW / 2 + .05]) it.s.add(cyl(.05, .05, 1.0, 6, MET, 0, .5, v));
+        // Glaswände hinten, Gitter an den Seiten
+        for (const su of [-1, 1]) { const u = su * (CL / 2 + .05);
+          it.s.add(N(G.box(.06, 3, CW), '#bfe3ff', u, 1.55, 0, { alpha: .22 }));
+          for (const v of [-CW / 2, -CW / 4, 0, CW / 4, CW / 2]) it.s.add(cyl(.05, .05, 4, 6, MET, u, 2, v));
+          it.s.add(box(.08, .08, CW, MET, u, 4, 0), box(.08, .08, CW, MET, u, 3.05, 0)); }
+        for (const sv of [-1, 1]) { const v = sv * (CW / 2 + .05);
+          for (let i = 0; i <= 8; i++) { const u = -CL / 2 + i * CL / 8, h = Math.abs(u) > CL / 2 - 2.2 ? 4 : 3; it.s.add(cyl(.05, .05, h, 6, MET, u, h / 2, v)); }
+          it.s.add(box(CL, .06, .06, MET, 0, 3, v), box(CL, .06, .06, MET, 0, .1, v));
+          for (const su of [-1, 1]) it.s.add(N(G.box(2.1, 3, .04), '#bfe3ff', su * (CL / 2 - 1.05), 1.55, v, { alpha: .22 }));
+          for (let i = 0; i < 14; i++) it.s.add(box(.012, 2.2, .012, '#2b4a3a', -CL / 2 + 2.3 + i * (CL - 4.6) / 13, 1.95, v)); }
+        // Bänkli und Getränke am Rand
+        { const v = -CW / 2 - 1.0; it.s.add(box(1.6, .08, .35, '#8a6a42', 0, .45, v), box(.08, .45, .3, '#6b4a2b', -.7, .22, v), box(.08, .45, .3, '#6b4a2b', .7, .22, v));
+          for (let i = 0; i < 4; i++) it.s.add(cyl(.035, .035, .22, 8, i % 2 ? '#2a7a3a' : '#7a4a10', -.5 + i * .25, .6, v)); }
+        place('padel', it, 'Padelplatz', 9); for (let u = -CL / 2; u <= CL / 2; u += 2) for (const v of [-CW / 2, CW / 2]) { const c = Math.cos(yaw0), s = Math.sin(yaw0); obs('padel', cx + u * c + v * s, cz - u * s + v * c, .5); }
+        // zwei Spielende mit Schlägern, Ball fliegt hin und her (mit Aufsprung, ab und zu von der Glaswand)
+        const c = Math.cos(yaw0), s = Math.sin(yaw0), Wp = (u, v) => [cx + u * c + v * s, cz - u * s + v * c];
+        const pl = [[-CL / 2 + 1.4, { suit: '#ffd23f', suit2: '#1d3557', pattern: 'racing', hat: 'cap', hair: 'ponytail', hairColor: '#3b2a1e', skin: '#e8b48f', pants: '#ffffff' }, 0],
+          [CL / 2 - 1.4, { suit: '#06d6a0', suit2: '#ffffff', pattern: 'racing', hat: 'none', hair: 'short', hairColor: '#1d1a17', skin: '#9a6440', pants: '#1d3557' }, PI]].map(([u, lk, ry]) => {
+          const p = dyn(Mo.person(lk, 'paddle')); p.cull = 2.5; const [x, z] = Wp(u, 0); p.pos = [x, y0 + .09, z]; p.rot = [0, yaw0 + ry, 0]; if (p.anim.thr) p.anim.thr.scl = [1, 1, 1.25]; return { p, u, ry }; });
+        const ball = dyn(N(G.sphere(.05, 8, 6), '#e5ff3a', 0, 0, 0, { emis: .4 })), rally = { t: 0, dir: 1, v: 0, n: 0 };
+        this.advUpd.push((t, dt) => { rally.t += dt / 1.25; if (rally.t >= 1) { rally.t = 0; rally.dir *= -1; rally.n++; rally.v = ((rally.n * 7) % 5 - 2) * .7; }
+          const A = pl[rally.dir > 0 ? 0 : 1], B = pl[rally.dir > 0 ? 1 : 0], k = rally.t, wall = rally.n % 4 === 3;
+          let u, hgt; const u0 = A.u + Math.sign(B.u - A.u) * .4, u1 = B.u + Math.sign(A.u - B.u) * .3, bounceU = B.u - Math.sign(B.u - A.u) * 2.2;
+          if (k < .55) { const f = k / .55; u = u0 + (bounceU - u0) * f; hgt = 1.1 + Math.sin(f * PI) * 1.1 - f * 1.0; }                     // Flug übers Netz bis zum Aufsprung
+          else if (!wall) { const f = (k - .55) / .45; u = bounceU + (u1 - bounceU) * f; hgt = .1 + Math.sin(f * PI) * .9 + f * .9; }
+          else { const f = (k - .55) / .45, back = Math.sign(B.u - A.u) * (CL / 2 - .1); u = f < .5 ? bounceU + (back - bounceU) * f * 2 : back + (u1 - back) * (f - .5) * 2; hgt = .1 + Math.sin(f * PI) * 1.3 + f * .8; }
+          const v = rally.v * (k < .55 ? k / .55 : 1), [bx, bz] = Wp(u, v); ball.pos = [bx, y0 + .09 + Math.max(.05, hgt), bz];
+          pl.forEach((P2, i) => { const hitting = (i === 0) === (rally.dir < 0) ? Math.max(0, 1 - Math.abs(k - .92) * 6) : (k < .12 ? 1 - k / .12 : 0), [px, pz] = Wp(P2.u, (i === (rally.dir > 0 ? 1 : 0) ? v * .8 : 0));
+            P2.p.pos[0] += (px - P2.p.pos[0]) * Math.min(1, dt * 3); P2.p.pos[2] += (pz - P2.p.pos[2]) * Math.min(1, dt * 3);
+            Mo.animatePerson(P2.p, t + i, false, 0, 0); if (P2.p.anim.thr) P2.p.anim.thr.rot = [0, -hitting * 1.6 + .2, hitting * .5]; P2.p.anim.bob.pos[1] = Math.abs(Math.sin(t * 5 + i)) * .03; }); });
+        focus('padel', pl[0].p, 'Padelplatz'); this.padel = it; this.advPick.push([pl[0].p, 'Padelspielerin', 1.6], [pl[1].p, 'Padelspieler', 1.6]); } }
+
+    // ===== Zwei Betrunkene am Strassenrand, viel Alkohol =====
+    { const pref = sideAt(P, .66, -1, 8.6), sp = this.advSpot(pref[0], pref[1], 1.3, { track: 7.6, step: .6 });
+      if (sp) { const [x, z] = sp, q = P.at(.66), yaw = Math.atan2(-(q.p[2] - z), q.p[0] - x), c = Math.cos(yaw), s = Math.sin(yaw), Wd = (u, v) => [x + u * c + v * s, z - u * s + v * c], y = H(x, z), it = item(x, y, z, yaw);
+        // Bierharasse (gestapelt), Weinflaschen, Fass, leere Flaschen am Boden
+        const crate = (u, v, h, col) => { it.s.add(box(.4, .3, .3, col, u, h + .15, v)); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) it.s.add(cyl(.03, .03, .1, 6, '#5a3a12', u - .15 + i * .1, h + .33, v - .1 + j * .1), cyl(.012, .012, .06, 4, '#d9a520', u - .15 + i * .1, h + .41, v - .1 + j * .1)); };
+        crate(-.9, -.6, 0, '#ffd23f'); crate(-.9, -.6, .3, '#c1121f'); crate(-.9, -.6, .6, '#ffd23f'); crate(-.4, -.75, 0, '#c1121f'); crate(-1.35, -.2, 0, '#2a9d8f');
+        it.s.add(N(G.cyl(.28, .28, .7, 12), '#8a5a32', .9, .35, -.6), N(G.torus(.29, .02, 14, 4), '#555', .9, .15, -.6).rotate(PI / 2, 0, 0), N(G.torus(.29, .02, 14, 4), '#555', .9, .55, -.6).rotate(PI / 2, 0, 0), cyl(.04, .04, .08, 6, '#c0c7cf', .9, .74, -.6));
+        for (let i = 0; i < 9; i++) { const a2 = i * 1.7, r = .6 + (i % 3) * .3; it.s.add(N(G.cyl(.035, .035, .24, 7), i % 3 ? '#2a5a1a' : '#6b1f2b', Math.cos(a2) * r + .2, .04, Math.sin(a2) * r + .3).rotate(PI / 2, a2, 0)); }
+        for (let i = 0; i < 3; i++) it.s.add(cyl(.04, .04, .3, 8, '#4a1020', .45 + i * .1, .15, -.95), cyl(.015, .015, .08, 6, '#4a1020', .45 + i * .1, .33, -.95));
+        const pl2 = Mo.plate('PROSCHT!', .03, '#c1121f', 4); pl2.pos = [-.9, 1.25, -.44]; pl2.rot = [0, PI / 2, 0]; it.s.add(pl2);
+        place('suff', it, 'Zwei Betrunkene am Strassenrand', 3); obs('suff', ...Wd(-.9, -.6), .5); obs('suff', ...Wd(.9, -.6), .4);
+        const bottle = p => { const w2 = p.anim.wave; if (w2) w2.add(cyl(.04, .04, .22, 8, '#2a5a1a', .05, .6, -.18), cyl(.016, .016, .08, 6, '#2a5a1a', .05, .74, -.18)); };
+        const D2 = [[{ suit: '#e76f51', suit2: '#f4a261', pattern: 'checker', hat: 'party', hair: 'spiky', hairColor: '#d9b45a', skin: '#f2c9a8' }, -.1, .35], [{ suit: '#264653', suit2: '#e9c46a', pattern: 'rings', hat: 'viking', hair: 'long', hairColor: '#6b4423', skin: '#e8b48f' }, .5, .1]].map(([lk, u, v], i) => {
+          const p = dyn(Mo.person({ pants: '#3b3b3b', ...lk }, 'wave')); p.cull = 2.5; const [px, pz] = Wd(u, v); p.pos = [px, H(px, pz), pz]; p.rot = [0, yaw + (i ? -.9 : .7), 0]; bottle(p);
+          p.anim.head.add(sph(.05, '#ff6b6b', .19, .2, 0));   // rote Nase
+          obs('suff', px, pz, .4); this.advPick.push([p, i ? 'Betrunkener Wikinger' : 'Betrunkener Partygast', 1.6]); return p; });
+        this.advUpd.push(t => D2.forEach((p, i) => { const sw = Math.sin(t * 1.3 + i * 2), A = p.anim; p.rot[0] = sw * .12; p.rot[2] = Math.sin(t * .9 + i) * .1; A.head.rot = [Math.sin(t * 1.7 + i) * .25, Math.sin(t * .6 + i) * .4, .15];
+          A.legs.forEach((l, j) => { l.rot[2] = Math.sin(t * 1.3 + i * 2 + j * PI) * .15; }); if (A.wave) A.wave.rot = [Math.sin(t * .8 + i) * .25 - .3, 0, Math.max(0, Math.sin(t * .5 + i * 3)) * .9]; }));
+        this.advUpd.push(bubbleFor(this, () => [D2[0].pos[0], D2[0].pos[1] + 2.15, D2[0].pos[2]], ['Hicks! 🍺', 'Proscht mitenand! 🍻', 'Wo isch s’Ziel?! 🥴'], 13, 4.5, 0));
+        this.advUpd.push(bubbleFor(this, () => [D2[1].pos[0], D2[1].pos[1] + 2.25, D2[1].pos[2]], ['Nume no eis! 🍷', 'Hopp, Gas gä! 🥳', 'Ich ha di gärn, Mann! 🤗'], 13, 4.5, -6.5));
+        focus('suff', D2[0], 'Zwei Betrunkene am Strassenrand'); } }
+
+    // ===== Glatzköpfiger Bierbrauer draussen beim Ziel =====
+    { const pref = sideAt(P, .9, -1, 16.5), sp = this.advSpot(pref[0], pref[1], 1.8, { step: .7 });
+      if (sp) { const [x, z] = sp, q = P.at(.9), yaw = Math.atan2(-(q.p[2] - z), q.p[0] - x), c = Math.cos(yaw), s = Math.sin(yaw), Wd = (u, v) => [x + u * c + v * s, z - u * s + v * c], y = H(x, z), it = item(x, y, z, yaw), CU = '#c87533';
+        // Kupferkessel auf Feuerstelle, Fässer, Malzsäcke, Schild
+        it.s.add(N(G.cyl(.55, .55, .12, 12), '#5a5a5a', 0, .06, 0), N(G.cyl(.62, .5, .9, 14), CU, 0, .75, 0), N(G.torus(.6, .04, 16, 4), '#8a4a1a', 0, 1.2, 0).rotate(PI / 2, 0, 0), N(G.dome(.62, 14, 4), CU, 0, 1.2, 0).scale(1, .35, 1));
+        for (let i = 0; i < 3; i++) { const a2 = i / 3 * PI * 2; it.s.add(rod([Math.cos(a2) * .5, 0, Math.sin(a2) * .5], [Math.cos(a2) * .45, .35, Math.sin(a2) * .45], .03, '#2b2b2b')); }
+        for (let i = 0; i < 5; i++) { const a2 = i / 5 * PI * 2; it.s.add(N(G.cyl(.05, .05, .7, 6), '#5a3a22', Math.cos(a2) * .25, .12, Math.sin(a2) * .25).rotate(PI / 2, a2, 0)); }
+        for (const [u, v, h] of [[-1.3, -.6, 0], [-1.3, .2, 0], [-1.3, -.2, .75]]) it.s.add(N(G.cyl(.32, .32, .75, 12), '#8a5a32', u, h + .375, v).scale(1, 1, 1), N(G.torus(.33, .02, 14, 4), '#555', u, h + .15, v).rotate(PI / 2, 0, 0), N(G.torus(.33, .02, 14, 4), '#555', u, h + .6, v).rotate(PI / 2, 0, 0));
+        for (const v of [.9, 1.3]) it.s.add(N(G.sphere(.3, 8, 6), '#d9c49a', .9, .25, v).scale(1, .8, .8));
+        it.s.add(box(.08, 1.6, .08, '#6b4a2b', 1.5, .8, -.9)); { const pl3 = Mo.plate('BRÄUSTUBE', .03, '#c87533', 4); pl3.pos = [1.55, 1.45, -.9]; pl3.rot = [0, PI / 2, 0]; it.s.add(pl3); }
+        it.s.add(box(1.2, .06, .5, '#8a6a42', .9, .85, -.2), box(.06, .85, .4, '#6b4a2b', .4, .42, -.2), box(.06, .85, .4, '#6b4a2b', 1.4, .42, -.2));
+        for (let i = 0; i < 4; i++) it.s.add(cyl(.05, .045, .16, 8, '#f2c14e', .6 + i * .2, .96, -.2), cyl(.051, .051, .04, 8, '#fffbe6', .6 + i * .2, 1.05, -.2));
+        place('brau', it, 'Bierbrauer beim Ziel', 3); obs('brau', x, z, .8); obs('brau', ...Wd(-1.3, -.2), .7);
+        const fire = dyn(N(G.sphere(.18, 7, 5), '#ff7a00', x, y + .2, z, { emis: 1 })), fire2 = dyn(N(G.sphere(.1, 6, 4), '#ffd23f', x, y + .22, z, { emis: 1 }));
+        const steam = []; for (let i = 0; i < 6; i++) { const p = dyn(new Node(G.sphere(.16, 6, 4), '#f1f3f5', { alpha: .5 })); p.ph = i / 6; steam.push(p); }
+        // Brauer: Glatze, Bierbauch, Schnauz, Lederschürze, rührt mit grossem Holzpaddel
+        const [bx, bz] = Wd(-.15, .95), br = dyn(Mo.person({ suit: '#f4f1ea', suit2: '#f4f1ea', pattern: 'solid', hat: 'none', hair: 'bald', skin: '#f2c9a8', pants: '#3b2a1e' }, 'wave')); br.cull = 2.5;
+        br.pos = [bx, H(bx, bz), bz]; br.rot = [0, yaw - PI / 2, 0]; obs('brau', bx, bz, .4);
+        br.anim.bob.add(N(G.sphere(.26, 10, 8), '#f4f1ea', .1, .78, 0).scale(1.05, 1, 1.1), N(G.box(.05, .6, .42), '#7a4a2a', .3, .72, 0), N(G.box(.03, .05, .46), '#7a4a2a', .22, 1.0, 0));
+        br.anim.head.add(N(G.box(.03, .03, .14), '#8a5a3a', .205, .15, 0), sph(.07, '#ffe0d0', .02, .42, 0));   // Schnauz, Glanzpunkt auf der Glatze
+        if (br.anim.wave) br.anim.wave.add(rod([.05, .58, -.18], [.5, -.6, -.4], .025, '#a8794a'), box(.06, .25, .14, '#a8794a', .52, -.7, -.42));
+        this.advUpd.push(t => { const f2 = .85 + Math.sin(t * 12) * .15 + Math.sin(t * 27) * .07; fire.scl = [f2, 1.2 + (f2 - .85) * 3, f2]; fire2.scl = [f2, f2, f2];
+          steam.forEach(p => { const f = (t * .3 + p.ph) % 1; p.pos = [x + Math.sin(f * 6 + p.ph * 9) * .2, y + 1.4 + f * 1.8, z + Math.cos(f * 5 + p.ph * 7) * .2]; const k = .6 + f * 2; p.scl = [k, k, k]; p.alpha = .5 * (1 - f); });
+          Mo.animatePerson(br, t, false, 0, Math.sin(t * .4) * .3); if (br.anim.wave) br.anim.wave.rot = [Math.sin(t * 1.8) * .35, Math.cos(t * 1.8) * .25, 0]; });
+        this.advUpd.push(bubbleFor(this, () => [br.pos[0], br.pos[1] + 2.2, br.pos[2]], ['Frisch gebraut – Prost! 🍺', 'Noch 3 Wochen gären… 🍻', 'Ein Bier für jeden Termin! 😄'], 15, 5, -4));
+        focus('brau', br, 'Bierbrauer beim Ziel'); this.brewer = br; this.advPick.push([br, 'Bierbrauer', 1.7]); } }
 
     // ===== Muskelprotze beim Bauernhof (ganzjährig) =====
     if (this.farm) { const F = this.farm, SK = '#d9a07a', ts = this.path.at(.5);
