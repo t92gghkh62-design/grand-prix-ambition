@@ -482,7 +482,10 @@
     // 3 Vogelhäuschen
     if (D >= 3) { const [px, pz] = sideAt(P, .27, -1, 10.5), sp = this.advSpot(px, pz, .5);
       if (sp) { const [x, z] = sp, it = item(x, H(x, z), z, R() * 6);
-        it.s.add(cyl(.05, .06, 1.6, 6, '#6b4a2b', 0, .8, 0), box(.7, .05, .55, '#8a6a42', 0, 1.62, 0), box(.5, .3, .35, '#a8794a', 0, 1.8, 0), N(G.box(.62, .04, .5), '#c1121f', 0, 2.03, .12).rotate(-.5, 0, 0), N(G.box(.62, .04, .5), '#c1121f', 0, 2.03, -.12).rotate(.5, 0, 0), N(G.box(.6, .05, .5), SNOW, 0, 2.1, 0).scale(1, 1, .9));
+        it.s.add(cyl(.05, .06, 1.6, 6, '#6b4a2b', 0, .8, 0), box(.7, .05, .55, '#8a6a42', 0, 1.62, 0), box(.5, .3, .35, '#a8794a', 0, 1.8, 0));
+        // Satteldach: zwei geneigte Dachflächen (First in der Mitte), Giebeldreiecke, Schnee obendrauf
+        for (const sd of [-1, 1]) it.s.add(N(G.box(.62, .035, .3), '#c1121f', 0, 2.03, sd * .13).rotate(sd * .6, 0, 0), N(G.box(.6, .03, .26), SNOW, 0, 2.06, sd * .125).rotate(sd * .6, 0, 0));
+        it.s.add(N(G.custom(B => { for (const sx of [-.25, .25]) { const t = [[sx, 1.95, -.175], [sx, 1.95, .175], [sx, 2.1, 0]]; B.tri(...t); B.tri(t[0], t[2], t[1]); } }), '#a8794a'), sph(.04, '#3b2a1e', .251, 1.82, 0));
         for (let i = 0; i < 14; i++) it.s.add(sph(.015, '#d9b45a', (R() - .5) * .55, 1.66, (R() - .5) * .45));
         const bird = (bx, bz, ry, robin) => { const b = new Node().at(bx, 1.7, bz); b.rot = [0, ry, 0]; const c = robin ? '#7a5a3a' : '#3a86ff';
           b.add(N(G.sphere(.06, 7, 5), robin ? '#e8743b' : '#f2d14a', .015, 0, 0).scale(1.2, 1, .9), N(G.sphere(.055, 7, 5), c, -.025, .02, 0).scale(1.3, .9, .9), N(G.sphere(.04, 7, 5), robin ? '#e8743b' : '#1b1b1b', .06, .06, 0), N(G.cyl(0, .012, .03, 4), '#d9a520', .1, .06, 0).rotate(0, 0, -PI / 2), N(G.box(.07, .01, .04), c, -.09, .02, 0).rotate(0, 0, .3));
@@ -544,15 +547,16 @@
     // 10 Lebkuchenhaus
     if (D >= 10) { const [px, pz] = sideAt(P, .55, -1, 15), sp = this.advSpot(px, pz, 1.6);
       if (sp) { const [x, z] = sp, it = item(x, H(x, z), z, Math.atan2(-(P.at(.55).p[2] - z), P.at(.55).p[0] - x)), gb = '#a0602a', ic = '#fbf7ef';
-        it.s.add(box(2.2, 1.5, 1.8, gb, 0, .75, 0), N(G.box(2.5, .1, 1.25), gb, 0, 1.85, .48).rotate(-.72, 0, 0), N(G.box(2.5, .1, 1.25), gb, 0, 1.85, -.48).rotate(.72, 0, 0));
-        it.s.add(N(G.box(2.56, .08, 1.3), ic, 0, 1.93, .5).rotate(-.72, 0, 0).scale(1, 1, .18), N(G.box(2.56, .08, 1.3), ic, 0, 1.93, -.5).rotate(.72, 0, 0).scale(1, 1, .18));
+        it.s.add(box(2.2, 1.5, 1.8, gb, 0, .75, 0)); for (const sd of [-1, 1]) it.s.add(N(G.box(2.5, .1, 1.25), gb, 0, 1.85, sd * .48).rotate(sd * .72, 0, 0), N(G.box(2.46, .05, 1.1), '#8a4f20', 0, 1.9, sd * .46).rotate(sd * .72, 0, 0));
+        for (const sd of [-1, 1]) { it.s.add(box(2.58, .09, .14, ic, 0, 1.45, sd * .96)); for (let i = 0; i < 12; i++) it.s.add(N(G.cyl(.035, .01, .1 + (i % 3) * .05, 5), ic, -1.2 + i * .22, 1.36 - (i % 3) * .025, sd * .99)); }   // Zuckerguss an der Traufe mit Tropfen
+        it.s.add(N(G.box(2.6, .12, .2), ic, 0, 2.28, 0)); for (let i = 0; i < 7; i++) it.s.add(sph(.06, ['#c1121f', '#2a9d8f', '#ffd23f'][i % 3], -1.05 + i * .35, 2.36, 0));   // Firstverzierung
         for (const zz of [.92, -.92]) for (let i = 0; i < 9; i++) it.s.add(sph(.05, ic, -1.25 + i * .31, 1.5 - Math.abs(zz) * .02, zz * 1.02));
         it.s.add(N(G.custom(B => { for (const sx of [-1.1, 1.1]) { const t = [[sx, 1.5, -.9], [sx, 1.5, .9], [sx, 2.25, 0]]; B.tri(...t); B.tri(t[0], t[2], t[1]); } }), gb));
         it.s.add(box(.05, .9, .6, '#6b3a17', 1.11, .45, 0), sph(.04, '#ffd23f', 1.14, .45, .2), box(.05, .4, .4, ic, 1.11, 1.05, .6), box(.06, .3, .3, '#3a86ff', 1.12, 1.05, .6), box(.05, .4, .4, ic, 1.11, 1.05, -.6), box(.06, .3, .3, '#3a86ff', 1.12, 1.05, -.6));
         const CAND = ['#c1121f', '#2a9d8f', '#ffd23f', '#ff006e', '#3a86ff', '#ffffff'];
         for (let i = 0; i < 26; i++) { const zz = (R() - .5) * 1.6, yy = .15 + R() * 1.2, sd = R() < .5 ? -1 : 1; it.s.add(sph(.05, CAND[i % CAND.length], (R() - .5) * 2, yy, sd * .91)); }
         for (let i = 0; i < 6; i++) { const a = i * 1.05; it.s.add(N(G.cyl(.035, .035, .5, 6), i % 2 ? '#c1121f' : '#ffffff', 1.45 + Math.cos(a) * .1, .25, -.9 + i * .36)); }
-        it.s.add(N(G.box(.3, .5, .3), '#d8d2c8', -.6, 2.2, .4), N(G.box(.34, .06, .34), ic, -.6, 2.46, .4));
+        it.s.add(N(G.box(.3, .6, .3), '#d8d2c8', -.6, 2.15, .4), N(G.box(.34, .07, .34), ic, -.6, 2.48, .4));
         obs(10, x, z, 1.6); place(10, it, 'Lebkuchenhaus', 4); } }
     // 11 Lichterbogen über dem Mühlebach
     if (D >= 11 && this.stream && this.stream.pts.length > 8) { const S = this.stream, pts = S.pts, i0 = Math.min(pts.length - 2, (S.mi || 4) + 4), a = pts[i0], b = pts[i0 + 1], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, wy = S.wl ? S.wl[i0] : a[1];
