@@ -258,6 +258,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   let p = url.pathname;
   res._req = req; res._path = p; req._orig = req.method;
+  if (p === '/ping') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); return res.end('ok'); }   // Wachhalter
   // Firmennetze: manche Proxys lassen nur GET/POST durch. Ersatzwege:
   //  · POST mit X-HTTP-Method-Override (PATCH/DELETE)
   //  · GET /api/do?m=POST&p=/api/...&b={json} (wenn sogar POST blockiert wird)
@@ -423,8 +424,22 @@ const server = http.createServer(async (req, res) => {
   send(res, 404, { error: 'Unbekannt' });
 });
 
+// Wachhalter: Render (Gratis-Plan) legt den Dienst nach 15 Min. ohne Aufruf schlafen; der erste Aufruf dauert dann ~1 Min.
+// Während der Rennzeit (25.11. 07:00 bis 24.12. 12:00, Zürcher Zeit) alle 10 Min. selbst anpingen, damit er morgens schon wach ist.
+// Das braucht bis Monatsende rund 600 der 750 Gratis-Stunden (geteilt mit anderen Gratis-Diensten im selben Konto).
+function startKeepAlive() {
+  const base = process.env.RENDER_EXTERNAL_URL || process.env.KEEPALIVE_URL; if (!base) return;
+  const due = () => { const now = new Date(), y = now.getUTCFullYear(), p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Zurich', weekday: 'short', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(now).map(x => [x.type, x.value]));
+    const md = +p.month * 100 + +p.day, h = +p.hour, wd = p.weekday;
+    if (md < 1125 || (+p.month === 1)) return false; if (md > 1224 || (md === 1224 && h >= 12)) return false;
+    return !(md === 1125 && h < 7); };
+  const ping = () => { if (!due()) return; fetch(base.replace(/\/$/, '') + '/ping', { cache: 'no-store' }).catch(() => {}); };
+  setInterval(ping, 10 * 60e3); setTimeout(ping, 60e3);
+  console.log('Wachhalter aktiv (bis 24.12. 12:00):', base);
+}
 load().then(() => {
   for (const x of state.people) x.look = cleanLook({}, { ...randomLook(), initials: makeInitials(x.name), ...(x.look || {}) });
   if (ADMIN_USER === 'XY' && ADMIN_PASSWORD === 'XY') console.warn('⚠️  Rennleitung nutzt den Standard-Login XY/XY – ADMIN_USER und ADMIN_PASSWORD setzen!');
   server.listen(PORT, () => console.log('Grand Prix Ambition läuft auf Port ' + PORT));
+  startKeepAlive();
 }).catch(e => { console.error('❌ Start abgebrochen – Speicher nicht erreichbar oder Zugangsdaten falsch (UPSTASH_REDIS_REST_URL / _TOKEN prüfen). Es wurde nichts überschrieben.\n', e.message); process.exit(1); });
