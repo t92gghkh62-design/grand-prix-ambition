@@ -712,7 +712,7 @@ $('#cOk').onclick = async () => {
 
 // ---------- Effekte ----------
 $('#soundBtn').textContent = sound ? '🔊' : '🔇';
-$('#soundBtn').onclick = () => { sound = !sound; ls.set('gp_sound', sound ? 'on' : 'off'); $('#soundBtn').textContent = sound ? '🔊' : '🔇'; if (!sound && typeof stopOro === 'function') stopOro(); };
+$('#soundBtn').onclick = () => { sound = !sound; ls.set('gp_sound', sound ? 'on' : 'off'); $('#soundBtn').textContent = sound ? '🔊' : '🔇'; if (!sound && typeof stopOro === 'function') stopOro(); if (!sound && typeof chantStop === 'function') chantStop(); };
 let actx;
 function vroom(big) { if (!sound) return;
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)();
@@ -722,6 +722,40 @@ function vroom(big) { if (!sound) return;
     else { o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(260, t + .35); o.frequency.exponentialRampToValueAtTime(140, t + .6); }
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .05); g.gain.exponentialRampToValueAtTime(.0001, t + (big ? .8 : .65));
     o.connect(f).connect(g).connect(actx.destination); o.start(t); o.stop(t + .9); } catch {} }
+// ---------- Sprechchöre für Esteban (EEE): hörbar, solange Esteban angetippt ist oder die Kamera seinem Fahrzeug folgt ----------
+// Vorsängerin (Cheerleaderin) ruft, die Fan-Masse antwortet – Sprachausgabe des Browsers plus Jubel- und Klatschgeräusche.
+const CHANT = [['L', 'Go Esteban, go!'], ['C', 'Go Esteban, go!'], ['L', 'Go Esteban, go!'], ['C', 'Go Esteban, go!'],
+  ['L', 'Gib mir ein E!'], ['C', 'Eeh!'], ['L', 'Gib mir ein S!'], ['C', 'Ess!'], ['L', 'Gib mir ein T!'], ['C', 'Teh!'], ['L', 'Gib mir ein E!'], ['C', 'Eeh!'],
+  ['L', 'Gib mir ein B!'], ['C', 'Beh!'], ['L', 'Gib mir ein A!'], ['C', 'Aah!'], ['L', 'Gib mir ein N!'], ['C', 'Enn!'], ['L', 'Was gibt das?'], ['C', 'Esteban!'],
+  ['L', 'Ich hör nichts!'], ['C', 'Esteban!'], ['L', 'Lauter!'], ['C', 'ESTEBAN!'], ['K', ''], ['C', 'Hopp Esteban, hopp hopp hopp!'], ['K', '']];
+let chant = { on: false, i: 0, timer: 0, voiceL: null, voiceC: null };
+function estebanId() { const p = S && S.people.find(x => String((x.look && x.look.initials) || '').toUpperCase() === 'EEE' || /esteban/i.test(x.name || '')); return p && p.id; }
+function chantWanted() { const id = estebanId(); if (!id || !sound) return false; return selected === id || (forest && forest.mode === 'follow' && forest.followId === id); }
+function pickVoices() { const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [], de = vs.filter(v => /^de/i.test(v.lang));
+  const fem = de.find(v => /female|frau|hedda|katja|anna|petra|marlene|vicki|helena|google deutsch/i.test(v.name)) || de[0] || vs[0] || null;
+  chant.voiceL = fem; chant.voiceC = de.find(v => v !== fem) || fem; }
+function crowdRoar(len, claps) { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+  const A = actx, t = A.currentTime, n = A.createBufferSource(), b = A.createBuffer(1, A.sampleRate * (len + .3), A.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (.6 + .4 * Math.sin(i / A.sampleRate * 23));
+  const bp = A.createBiquadFilter(), g = A.createGain(); bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = .5; n.buffer = b;
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .08); g.gain.setValueAtTime(.14, t + len); g.gain.exponentialRampToValueAtTime(.0001, t + len + .3); n.connect(bp).connect(g).connect(A.destination); n.start(t); n.stop(t + len + .35);
+  for (let k = 0; k < (claps || 0); k++) { const tk = t + k * .32, c = A.createBufferSource(), cg = A.createGain(), hp = A.createBiquadFilter(); c.buffer = b; hp.type = 'highpass'; hp.frequency.value = 1500;
+    cg.gain.setValueAtTime(.5, tk); cg.gain.exponentialRampToValueAtTime(.001, tk + .07); c.connect(hp).connect(cg).connect(A.destination); c.start(tk, Math.random() * .2); c.stop(tk + .08); } } catch {} }
+function say(text, who, done) { const ss = window.speechSynthesis; if (!ss) { setTimeout(done, 900); return; }
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'de-CH'; const crowd = who === 'C';
+  u.voice = crowd ? chant.voiceC : chant.voiceL; if (u.voice) u.lang = u.voice.lang; u.rate = crowd ? 1.05 : 1.15; u.pitch = crowd ? .75 : 1.45; u.volume = 1;
+  let fired = false; const fin = () => { if (fired) return; fired = true; done(); }; u.onend = fin; u.onerror = fin; setTimeout(fin, 4500);
+  if (crowd) crowdRoar(Math.max(.6, text.length * .07), 0); ss.speak(u); }
+function chantStep() { if (!chant.on) return; const [who, text] = CHANT[chant.i % CHANT.length]; chant.i++;
+  if (who === 'K') { crowdRoar(1.6, 6); chant.timer = setTimeout(chantStep, 2100); return; }
+  say(text, who, () => { if (chant.on) chant.timer = setTimeout(chantStep, who === 'L' ? 120 : 420); }); }
+function chantStart() { if (chant.on) return; chant.on = true; chant.i = 0; pickVoices(); toast('📣 Sprechchöre für Esteban – solange du ihm folgst'); try { speechSynthesis.cancel(); } catch {} crowdRoar(1.2, 4); chant.timer = setTimeout(chantStep, 900);
+  if (!window.speechSynthesis) toast('📣 Dieser Browser kann keine Sprachausgabe – nur Jubel'); }
+function chantStop() { if (!chant.on) return; chant.on = false; clearTimeout(chant.timer); try { speechSynthesis.cancel(); } catch {} }
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = pickVoices;
+setInterval(() => { const w = chantWanted(); if (w && !chant.on) chantStart(); else if (!w && chant.on) chantStop(); }, 400);
+document.addEventListener('visibilitychange', () => { if (document.hidden) chantStop(); });
+
 // ---------- Nordmazedonische Volksmusik (Oro im 7/8-Takt, 3+2+2) – erklingt beim Antippen von AA ----------
 // Eigene Komposition im traditionellen Stil: Zurla-Melodie mit Zurla-Bordun auf dem Grundton, Tapan-Trommel (Dum/Tek).
 let oro = null;
