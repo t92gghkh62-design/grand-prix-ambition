@@ -604,6 +604,7 @@
         Models.animatePerson(c.node, t, false, c.cheer, n ? lookYaw(c.x, c.z, c.yaw, n[0]) : 0);
       }
       this.dyn = racers.flatMap(r => r.fig ? [[r.node.pos[0], r.node.pos[2], 1.3 * (this.carScale || 1), null], [r.fig.pos[0], r.fig.pos[2], .45, null]] : [[r.node.pos[0], r.node.pos[2], 1.3 * (this.carScale || 1), null]]);
+      if (this.extraDyn) this.dyn.push(...this.extraDyn);   // Fan-Massen um die getragenen Fahrzeuge
       for (const h of this.hikers) {
         if (h.pause > 0) { h.pause -= dt; } else { h.t += h.dir * h.speed * dt / T; h.nextPause -= dt;
           if (h.t > .985) { h.t = .985; h.dir = -1; } if (h.t < .01) { h.t = .01; h.dir = 1; }

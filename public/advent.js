@@ -392,6 +392,58 @@
         this.advUpd.push(bubbleFor(this, () => [br.pos[0], br.pos[1] + 2.2, br.pos[2]], ['Frisch gebraut – Prost! 🍺', 'Noch 3 Wochen gären… 🍻', 'Ein Bier für jeden Termin! 😄'], 15, 5, -4));
         focus('brau', br, 'Bierbrauer beim Ziel'); this.brewer = br; this.advPick.push([br, 'Bierbrauer', 1.7]); } }
 
+    // ===== EEE (Esteban) und AA werden auf Sänften getragen; die Fans vom Strassenrand scharen sich um sie =====
+    { const WHO = [{ key: 'EEE', test: d => (d.look && String(d.look.initials || '').toUpperCase() === 'EEE') || /esteban/i.test(d.name || '') },
+                   { key: 'AA', test: d => d.look && String(d.look.initials || '').toUpperCase() === 'AA' }];
+      const road = (this.crowd || []).filter(c => !c.group.arena);
+      // Hindernisse der bisherigen Strassenrand-Fans freigeben (die Plätze sind jetzt leer)
+      { const rm = new Set(); for (const l of this.obs.values()) for (const o of l) if (o[2] === .5 && road.some(c => Math.abs((c.x0 ?? c.x) - o[0]) < .01 && Math.abs((c.z0 ?? c.z) - o[1]) < .01)) rm.add(o);
+        if (rm.size) for (const [k, l] of this.obs) this.obs.set(k, l.filter(o => !rm.has(o))); }
+      road.forEach(c => { if (c.x0 === undefined) { c.x0 = c.x; c.z0 = c.z; c.yaw0 = c.yaw; } });
+      const LKS = [{ suit: '#e63946', suit2: '#ffffff', pattern: 'racing', hat: 'cap', hair: 'short', hairColor: '#1d1a17', skin: '#c98e62' }, { suit: '#3a86ff', suit2: '#ffd23f', pattern: 'rings', hat: 'none', hair: 'bun', hairColor: '#6b4423', skin: '#f2c9a8' },
+        { suit: '#06d6a0', suit2: '#1d3557', pattern: 'racing', hat: 'viking', hair: 'long', hairColor: '#d9b45a', skin: '#e8b48f' }, { suit: '#ffd23f', suit2: '#e63946', pattern: 'checker', hat: 'party', hair: 'afro', hairColor: '#1d1a17', skin: '#6b4126' }];
+      const groups = WHO.map((w, gi) => {
+        // Sänfte: zwei Tragstangen, Plattform mit Tuch und Quasten; vier Tragende mit erhobenen Armen
+        const g = dyn(new Node()), deck = new Node(), DY = 1.66, cloth = gi ? '#d62828' : '#ffd23f', trim = gi ? '#ffd23f' : '#c1121f';
+        for (const sd of [-1, 1]) deck.add(N(G.cyl(.045, .045, 3.4, 8), '#8a5a32', 0, DY, sd * .42).rotate(0, 0, PI / 2), sph(.07, '#ffd23f', 1.7, DY, sd * .42), sph(.07, '#ffd23f', -1.7, DY, sd * .42));
+        deck.add(box(1.9, .07, .95, '#6b4a2b', 0, DY + .05, 0), box(1.94, .16, .99, cloth, 0, DY - .03, 0));
+        for (let i = 0; i < 8; i++) for (const sd of [-1, 1]) deck.add(N(G.cyl(.025, .01, .14, 5), trim, -.85 + i * .243, DY - .17, sd * .5));
+        g.add(merge(deck));
+        const carriers = [[1.2, .42], [1.2, -.42], [-1.2, .42], [-1.2, -.42]].map(([u, v], i) => { const p = Mo.person({ pants: '#2d3a55', ...LKS[(i + gi) % 4] }, 'cheer'); p.pos = [u, 0, v]; p.cull = 2.5; g.add(p); return p; });
+        const extra = [...Array(6)].map((_, i) => { const p = dyn(Mo.person({ pants: '#3b3b3b', ...LKS[(i + gi * 2) % 4], suit: ['#8338ec', '#ff006e', '#2a9d8f', '#f4a261', '#3a86ff', '#e63946'][i] }, i % 3 === 0 ? 'flag' : i % 3 === 1 ? 'sign' : 'cheer', i % 3 === 1 ? 'HOPP ' + w.key + '!' : undefined, cloth)); p.cull = 2.5; return { node: p, extra: true, x: 0, z: 0, yaw: 0 }; });
+        g.hide = true; extra.forEach(e => e.node.hide = true);
+        return { w, g, carriers, extra, r: null, last: 0, fans: [] };
+      });
+      this.carryGroups = groups;
+      this.advUpd.push((t, dt) => {
+        const R0 = [...this.racers.values()].filter(r => r.data);
+        groups.forEach(G2 => { G2.r = R0.find(r => G2.w.test(r.data)) || null; });
+        const act = groups.filter(G2 => G2.r);
+        // Strassenrand-Fans auf die getragenen Fahrzeuge verteilen (ohne getragene Fahrzeuge: an ihrem Platz bleiben)
+        groups.forEach(G2 => { G2.fans = []; }); road.forEach((c, i) => { if (act.length) act[i % act.length].fans.push(c); });
+        const dynExtra = [];
+        groups.forEach((G2, gi) => { const r = G2.r; G2.g.hide = !r; G2.extra.forEach(e => e.node.hide = !r); if (!r) return;
+          const cp = r.node.pos, yaw = r.node.rot[1], c = Math.cos(yaw), s = Math.sin(yaw), moving = Math.abs(r.cur - G2.last) > .00002; G2.last = r.cur;
+          G2.g.pos = [cp[0], 0, cp[2]]; G2.g.rot = [0, yaw, 0]; cp[1] = 1.76;                       // Fahrzeug liegt auf der Sänfte
+          G2.carriers.forEach((p, i) => { Mo.animatePerson(p, t * (moving ? 1 : .6) + i * .7, moving, moving ? 0 : .25, 0); p.anim.bob.pos[1] = moving ? Math.abs(Math.sin(t * 7 + i)) * .03 : 0; });
+          // Fan-Masse im Oval rund um die Sänfte; laufen mit, wenn das Fahrzeug weiterfährt
+          const all = [...G2.fans, ...G2.extra], n = all.length, dance = this.musicFor === r.id;
+          all.forEach((m, k) => { const ang = k / n * PI * 2 + gi * .3, rad = 2.7 + (k % 3) * .75, u = Math.cos(ang) * rad * 1.35, v = Math.sin(ang) * rad, tx = cp[0] + u * c + v * s, tz = cp[2] - u * s + v * c;
+            const nd = m.node; if (m.extra && !m.placed) { m.x = tx; m.z = tz; m.placed = true; } if (!m.extra && m.followT === undefined) m.followT = 0;
+            const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz), walk = d > .2;
+            if (walk) { const st = Math.min(d, (d > 8 ? 5 : 2.6) * dt); m.x += dx / d * st; m.z += dz / d * st; m.yaw = Math.atan2(-dz, dx); }
+            else m.yaw = Math.atan2(-(cp[2] - m.z), cp[0] - m.x);
+            nd.pos = [m.x, this.height(m.x, m.z), m.z]; nd.rot = [0, m.yaw, 0]; m.excite = 2;
+            if (walk) Mo.animatePerson(nd, t + k, true, 0, 0);
+            else { Mo.animatePerson(nd, t + k * .37, false, dance ? 1 : .8 + .2 * Math.sin(t * 2 + k), 0); if (dance) { nd.rot = [0, m.yaw + Math.sin(t * 4.3 + k * .5) * .35, Math.sin(t * 4.3 + k) * .08]; nd.pos[1] += Math.abs(Math.sin(t * 4.3 + k * .9)) * .12; } }
+            dynExtra.push([m.x, m.z, .42, null]); });
+          G2.carriers.forEach((p, i) => { const u = i < 2 ? 1.2 : -1.2, v = i % 2 ? -.42 : .42; dynExtra.push([cp[0] + u * c + v * s, cp[2] - u * s + v * c, .4, null]); }); });
+        // ohne getragene Fahrzeuge: Strassenrand-Fans zurück an ihren Platz
+        if (!act.length) road.forEach(m => { if (m.x !== m.x0 || m.z !== m.z0) { m.x = m.x0; m.z = m.z0; m.yaw = m.yaw0; m.node.pos = [m.x, this.height(m.x, m.z), m.z]; m.node.rot = [0, m.yaw, 0]; } });
+        this.extraDyn = dynExtra;
+      });
+      groups.forEach(G2 => G2.extra.forEach((e, i) => this.advPick.push([e.node, 'Fan von ' + G2.w.key, 1.6]))); }
+
     // ===== Muskelprotze beim Bauernhof (ganzjährig) =====
     if (this.farm) { const F = this.farm, SK = '#d9a07a', ts = this.path.at(.5);
       const faceTrack = (x, z) => { let bd = 1e9, bp = null; for (let i = 0; i <= 100; i++) { const q = P.at(i / 100), d = Math.hypot(q.p[0] - x, q.p[2] - z); if (d < bd) { bd = d; bp = q.p; } } return Math.atan2(-(bp[2] - z), bp[0] - x); };
@@ -683,7 +735,7 @@
               const g = (f - .22) / .78, th = Math.acos(1 - 2 * (i + .5) / NS), ph = i * 2.399, rad = 6.5 * Math.sqrt(g);
               s.pos = [cx2 + Math.sin(th) * Math.cos(ph) * rad, cy + Math.cos(th) * rad - g * g * 4, cz2 + Math.sin(th) * Math.sin(ph) * rad]; s.color = col; s.alpha = Math.max(0, 1 - g * 1.05); }); }); }); } }
   };
-  Fo.prototype.updateAdvent = function (t, dt) { if (!this.advUpd) return; for (const u of this.advUpd) u(t, dt); for (const n of this.advDyn) n.visible = n.alpha > .01; };   // unsichtbare Funken nicht zeichnen
+  Fo.prototype.updateAdvent = function (t, dt) { if (!this.advUpd) return; for (const u of this.advUpd) u(t, dt); for (const n of this.advDyn) n.visible = !n.hide && n.alpha > .01; };   // unsichtbare Funken nicht zeichnen
   // Kamera zu einem Türchen
   Fo.prototype.showAdvent = function (d) { const f = this.advFocus && (this.advFocus[d] || (d === 'kranz' && this.wreathFocus)); if (!f) return false; this.track(f.node, f.name); return true; };
 })();

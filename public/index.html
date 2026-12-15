@@ -505,7 +505,7 @@ function renderTicker() {
 // ---------- 3D-Welt ----------
 let forest = null, selected = null;
 try {
-  forest = new Forest($('#c3d'), $('#layer'), { clockEl: $('#clock'), onCam: w => camBtns(w), onSelect: id => { selected = id; renderCard(); } });
+  forest = new Forest($('#c3d'), $('#layer'), { clockEl: $('#clock'), onCam: w => camBtns(w), onSelect: id => { selected = id; renderCard(); musicFor(id); } });
   window.__forest = forest;
   $('#clock').onclick = () => toast(forest.toggleTimelapse() ? '⏩ Zeitraffer: ein ganzer Tag in einer Minute' : '🕐 Zurück zur echten Zeit in Bern');
 } catch (e) { console.warn(e); $('#nogl').style.display = 'grid'; $('.camctl').style.display = 'none'; $('#hint3d').style.display = 'none'; $('#clock').style.display = 'none'; }
@@ -712,7 +712,7 @@ $('#cOk').onclick = async () => {
 
 // ---------- Effekte ----------
 $('#soundBtn').textContent = sound ? '🔊' : '🔇';
-$('#soundBtn').onclick = () => { sound = !sound; ls.set('gp_sound', sound ? 'on' : 'off'); $('#soundBtn').textContent = sound ? '🔊' : '🔇'; };
+$('#soundBtn').onclick = () => { sound = !sound; ls.set('gp_sound', sound ? 'on' : 'off'); $('#soundBtn').textContent = sound ? '🔊' : '🔇'; if (!sound && typeof stopOro === 'function') stopOro(); };
 let actx;
 function vroom(big) { if (!sound) return;
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)();
@@ -722,6 +722,53 @@ function vroom(big) { if (!sound) return;
     else { o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(260, t + .35); o.frequency.exponentialRampToValueAtTime(140, t + .6); }
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .05); g.gain.exponentialRampToValueAtTime(.0001, t + (big ? .8 : .65));
     o.connect(f).connect(g).connect(actx.destination); o.start(t); o.stop(t + .9); } catch {} }
+// ---------- Nordmazedonische Volksmusik (Oro im 7/8-Takt, 3+2+2) – erklingt beim Antippen von AA ----------
+// Eigene Komposition im traditionellen Stil: Zurla-Melodie mit Zurla-Bordun auf dem Grundton, Tapan-Trommel (Dum/Tek).
+let oro = null;
+function musicFor(id) {
+  const p = S && S.people.find(x => x.id === id), ini = p && String((p.look && p.look.initials) || '').toUpperCase();
+  if (ini !== 'AA') { if (oro) stopOro(); return; }
+  if (oro && oro.id === id) { stopOro(); toast('🎶 Musik aus'); return; }
+  if (!sound) { toast('🔇 Ton ist aus – oben rechts einschalten, dann nochmals auf AA tippen'); return; }
+  playOro(id); toast('🎶 Lesnoto oro – nordmazedonische Volksmusik für AA (nochmals tippen = aus)');
+}
+function stopOro() { if (!oro) return; const o = oro; oro = null; if (forest) forest.musicFor = null;
+  try { const t = actx.currentTime; o.master.gain.cancelScheduledValues(t); o.master.gain.setValueAtTime(o.master.gain.value, t); o.master.gain.linearRampToValueAtTime(0, t + .6); setTimeout(() => { try { o.nodes.forEach(n => n.stop && n.stop()); o.master.disconnect(); } catch {} }, 800); } catch {} }
+function playOro(id) {
+  stopOro();
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch { return; }
+  const A = actx, t0 = A.currentTime + .08, E = .19, BAR = 7 * E, D4 = 293.66, f = s => D4 * Math.pow(2, s / 12), nodes = [];
+  const master = A.createGain(), comp = A.createDynamicsCompressor(); master.gain.value = 0; master.gain.linearRampToValueAtTime(.55, t0 + .5); master.connect(comp).connect(A.destination);
+  // Melodie: [Halbton über D, Achtel] je Takt (Summe 7); Tonleiter D Es Fis G A B C (Hidschas)
+  const BARS = [[[7,3],[8,2],[7,2]],[[5,3],[4,2],[5,2]],[[7,1],[8,1],[10,1],[12,2],[10,2]],[[8,3],[7,4]],
+    [[7,3],[8,2],[10,2]],[[8,3],[7,2],[5,2]],[[4,1],[5,1],[4,1],[1,2],[4,2]],[[0,7]],
+    [[12,3],[13,2],[12,2]],[[10,3],[8,2],[10,2]],[[12,1],[13,1],[12,1],[10,2],[8,2]],[[7,7]],
+    [[7,3],[8,2],[7,2]],[[5,1],[7,1],[5,1],[4,2],[5,2]],[[4,3],[1,2],[4,2]],[[0,7]]];
+  const REP = 2, total = BARS.length * REP * BAR;
+  // Zurla (Melodie): Sägezahn + Rechteck, Bandpass, Vibrato
+  const zo1 = A.createOscillator(), zo2 = A.createOscillator(), zbp = A.createBiquadFilter(), zlp = A.createBiquadFilter(), zg = A.createGain(), vib = A.createOscillator(), vibg = A.createGain();
+  zo1.type = 'sawtooth'; zo2.type = 'square'; zo2.detune.value = 7; zbp.type = 'bandpass'; zbp.frequency.value = 1300; zbp.Q.value = .9; zlp.type = 'lowpass'; zlp.frequency.value = 4200;
+  vib.frequency.value = 5.6; vibg.gain.value = 9; vib.connect(vibg); vibg.connect(zo1.detune); vibg.connect(zo2.detune);
+  const zmix = A.createGain(); zmix.gain.value = .5; zo1.connect(zmix); zo2.connect(zmix); zmix.connect(zbp).connect(zlp).connect(zg).connect(master); zg.gain.value = 0;
+  let t = t0;
+  for (let r = 0; r < REP; r++) for (const bar of BARS) for (const [s, d] of bar) { const dur = d * E, fr = f(s);
+    if (d >= 2) { zo1.frequency.setValueAtTime(f(s + 2), t); zo2.frequency.setValueAtTime(f(s + 2), t); zo1.frequency.setValueAtTime(fr, t + .045); zo2.frequency.setValueAtTime(fr, t + .045); }   // Vorschlag (Verzierung)
+    else { zo1.frequency.setValueAtTime(fr, t); zo2.frequency.setValueAtTime(fr, t); }
+    zg.gain.setValueAtTime(.02, t); zg.gain.linearRampToValueAtTime(.34, t + .025); zg.gain.setValueAtTime(.3, t + dur - .035); zg.gain.linearRampToValueAtTime(.06, t + dur); t += dur; }
+  zg.gain.linearRampToValueAtTime(0, t + .3);
+  // Bordun (zweite Zurla) auf dem Grundton D
+  const dr = A.createOscillator(), drf = A.createBiquadFilter(), drg = A.createGain(); dr.type = 'sawtooth'; dr.frequency.value = D4 / 2; drf.type = 'lowpass'; drf.frequency.value = 900; drg.gain.value = 0;
+  drg.gain.linearRampToValueAtTime(.11, t0 + .6); drg.gain.setValueAtTime(.11, t0 + total - .5); drg.gain.linearRampToValueAtTime(0, t0 + total + .3); dr.connect(drf).connect(drg).connect(master);
+  // Tapan: Dum (tief) auf 1, 4, 6 – Tek (Rute) dazwischen; Rauschpuffer für den Anschlag
+  const nb = A.createBuffer(1, A.sampleRate * .3, A.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  const dum = tt => { const o = A.createOscillator(), g = A.createGain(); o.frequency.setValueAtTime(95, tt); o.frequency.exponentialRampToValueAtTime(48, tt + .22); g.gain.setValueAtTime(.9, tt); g.gain.exponentialRampToValueAtTime(.001, tt + .32); o.connect(g).connect(master); o.start(tt); o.stop(tt + .35); nodes.push(o);
+    const n = A.createBufferSource(), lp = A.createBiquadFilter(), ng = A.createGain(); n.buffer = nb; lp.type = 'lowpass'; lp.frequency.value = 600; ng.gain.setValueAtTime(.35, tt); ng.gain.exponentialRampToValueAtTime(.001, tt + .08); n.connect(lp).connect(ng).connect(master); n.start(tt); n.stop(tt + .1); nodes.push(n); };
+  const tek = (tt, v) => { const n = A.createBufferSource(), hp = A.createBiquadFilter(), g = A.createGain(); n.buffer = nb; hp.type = 'highpass'; hp.frequency.value = 3200; g.gain.setValueAtTime(v, tt); g.gain.exponentialRampToValueAtTime(.001, tt + .05); n.connect(hp).connect(g).connect(master); n.start(tt); n.stop(tt + .06); nodes.push(n); };
+  for (let b = 0; b < BARS.length * REP; b++) { const tb = t0 + b * BAR; dum(tb); dum(tb + 3 * E); dum(tb + 5 * E); for (const k of [1, 2, 4, 6]) tek(tb + k * E, k === 2 || k === 4 ? .22 : .13); }
+  [zo1, zo2, vib, dr].forEach(o => { o.start(t0); o.stop(t0 + total + .5); nodes.push(o); });
+  oro = { id, master, nodes }; if (forest) forest.musicFor = id;
+  setTimeout(() => { if (oro && oro.master === master) { oro = null; if (forest) forest.musicFor = null; } }, (total + .8) * 1000);
+}
 let tT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tT); tT = setTimeout(() => t.classList.remove('show'), 2600); }
 const cv = $('#fx'), cx = cv.getContext('2d'); let parts = [], raf = 0;
