@@ -194,7 +194,7 @@
     if (this.advObsList && this.advObsList.length) { const rm = new Set(this.advObsList); for (const [k, l] of this.obs) this.obs.set(k, l.filter(o => !rm.has(o))); }
     if (this.farm && this.farm.blocks) this.farm.blocks = this.farm.blocks.filter(b => !b.advent);
     (this.advEls || []).forEach(e => e.remove()); this.advEls = [];
-    this.advStatic = []; this.advDyn = []; this.advUpd = []; this.advFocus = {}; this.advObsList = []; this.advPick = [];
+    this.advStatic = []; this.advDyn = []; this.advUpd = []; this.advFocus = {}; this.advObsList = []; this.advPick = []; this.advNeedFree = true;
     const P = this.path, H = (x, z) => this.height(x, z), self = this, R = rng(1225);
     const obs = (id, x, z, r) => { this.addObs(x, z, r); for (const l of this.obs.values()) { const o = l[l.length - 1]; if (o && o[0] === x && o[1] === z && o[2] === r && !this.advObsList.includes(o)) this.advObsList.push(o); } };
     const CAM = { padel: [13, 1], suff: [6, 1], brau: [6, 1.2], wut: [4.5, 1], bank: [4.5, .6], gabel: [6, 1.5], kranz: [3.2, .8], 1: [16, 3], 2: [6, 1.2], 3: [4, 1.5], 4: [16, 3], 5: [4.5, .6], 6: [5, .6], 7: [14, 1], 8: [9, 1], 9: [9, 1], 10: [8, 1.2], 11: [8, 1.5], 12: [8, .8], 13: [8, 1.3], 14: [7, 1], 15: [9, .6], 16: [9, 2], 17: [20, 1], 18: [8, 1.3], 19: [8, 1.3], 20: [16, 1], 21: [18, 1.5], 22: [9, 1.5], 23: [60, 0], 24: [26, 5] };
@@ -440,6 +440,7 @@
           G2.carriers.forEach((p, i) => { const u = i < 2 ? 1.2 : -1.2, v = i % 2 ? -.42 : .42; dynExtra.push([cp[0] + u * c + v * s, cp[2] - u * s + v * c, .4, null]); }); });
         // ohne getragene Fahrzeuge: Strassenrand-Fans zurück an ihren Platz
         if (!act.length) road.forEach(m => { if (m.x !== m.x0 || m.z !== m.z0) { m.x = m.x0; m.z = m.z0; m.yaw = m.yaw0; m.node.pos = [m.x, this.height(m.x, m.z), m.z]; m.node.rot = [0, m.yaw, 0]; } });
+        for (const m of road) if (!groups.some(G2 => G2.r && G2.fans.includes(m))) dynExtra.push([m.x, m.z, .5, null]);   // stehende Fans bleiben Hindernisse
         this.extraDyn = dynExtra;
       });
       groups.forEach(G2 => G2.extra.forEach((e, i) => this.advPick.push([e.node, 'Fan von ' + G2.w.key, 1.6]))); }
@@ -735,7 +736,12 @@
               const g = (f - .22) / .78, th = Math.acos(1 - 2 * (i + .5) / NS), ph = i * 2.399, rad = 6.5 * Math.sqrt(g);
               s.pos = [cx2 + Math.sin(th) * Math.cos(ph) * rad, cy + Math.cos(th) * rad - g * g * 4, cz2 + Math.sin(th) * Math.sin(ph) * rad]; s.color = col; s.alpha = Math.max(0, 1 - g * 1.05); }); }); }); } }
   };
-  Fo.prototype.updateAdvent = function (t, dt) { if (!this.advUpd) return; for (const u of this.advUpd) u(t, dt); for (const n of this.advDyn) n.visible = !n.hide && n.alpha > .01; };   // unsichtbare Funken nicht zeichnen
+  // Tiere, die beim Aufbau im neuen Gegenstand stehen, ein paar Schritte daneben stellen (sonst bleiben sie hängen)
+  Fo.prototype.advFreeAnimals = function () {
+    for (const an of [...(this.animals || []), ...(this.rockLife || [])]) { const n = an.node; if (!n || !this.advObsList.some(o => Math.hypot(o[0] - n.pos[0], o[1] - n.pos[2]) < o[2] + .5)) continue;
+      for (let k = 1; k < 200; k++) { const a = k * 2.399, d = Math.sqrt(k) * .5, x = n.pos[0] + Math.cos(a) * d, z = n.pos[2] + Math.sin(a) * d;
+        if (!this.obsBlocked(x, z, .7) && !this.inPond(x, z, .5)) { n.pos = [x, this.height(x, z), z]; if (an.x !== undefined) { an.x = x; an.z = z; } if (an.tx !== undefined) { an.tx = x; an.tz = z; } an.trapped = 0; break; } } } };
+  Fo.prototype.updateAdvent = function (t, dt) { if (!this.advUpd) return; if (this.advNeedFree) { this.advNeedFree = false; this.advFreeAnimals(); } for (const u of this.advUpd) u(t, dt); for (const n of this.advDyn) n.visible = !n.hide && n.alpha > .01; };   // unsichtbare Funken nicht zeichnen
   // Kamera zu einem Türchen
   Fo.prototype.showAdvent = function (d) { const f = this.advFocus && (this.advFocus[d] || (d === 'kranz' && this.wreathFocus)); if (!f) return false; this.track(f.node, f.name); return true; };
 })();
