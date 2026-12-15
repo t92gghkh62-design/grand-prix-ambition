@@ -197,7 +197,7 @@
     this.advStatic = []; this.advDyn = []; this.advUpd = []; this.advFocus = {}; this.advObsList = []; this.advPick = []; this.advNeedFree = true;
     const P = this.path, H = (x, z) => this.height(x, z), self = this, R = rng(1225);
     const obs = (id, x, z, r) => { this.addObs(x, z, r); for (const l of this.obs.values()) { const o = l[l.length - 1]; if (o && o[0] === x && o[1] === z && o[2] === r && !this.advObsList.includes(o)) this.advObsList.push(o); } };
-    const CAM = { padel: [13, 1], suff: [6, 1], brau: [6, 1.2], wut: [4.5, 1], bank: [4.5, .6], gabel: [6, 1.5], kranz: [3.2, .8], 1: [16, 3], 2: [6, 1.2], 3: [4, 1.5], 4: [16, 3], 5: [4.5, .6], 6: [5, .6], 7: [14, 1], 8: [9, 1], 9: [9, 1], 10: [8, 1.2], 11: [8, 1.5], 12: [8, .8], 13: [8, 1.3], 14: [7, 1], 15: [9, .6], 16: [9, 2], 17: [20, 1], 18: [8, 1.3], 19: [8, 1.3], 20: [16, 1], 21: [18, 1.5], 22: [9, 1.5], 23: [60, 0], 24: [26, 5] };
+    const CAM = { cheer: [9, 2.2], padel: [13, 1], suff: [6, 1], brau: [6, 1.2], wut: [4.5, 1], bank: [4.5, .6], gabel: [6, 1.5], kranz: [3.2, .8], 1: [16, 3], 2: [6, 1.2], 3: [4, 1.5], 4: [16, 3], 5: [4.5, .6], 6: [5, .6], 7: [14, 1], 8: [9, 1], 9: [9, 1], 10: [8, 1.2], 11: [8, 1.5], 12: [8, .8], 13: [8, 1.3], 14: [7, 1], 15: [9, .6], 16: [9, 2], 17: [20, 1], 18: [8, 1.3], 19: [8, 1.3], 20: [16, 1], 21: [18, 1.5], 22: [9, 1.5], 23: [60, 0], 24: [26, 5] };
     // Kamera blickt von der Strecke her auf den Gegenstand (dort ist es frei)
     const camFor = (d, n) => { const c = CAM[d]; if (c && !n.anim) { n.camDist = c[0]; n.camH = c[1]; } else if (c) n.camDist = c[0];
       if (!n.anim && d !== 23) { let bd = 1e9, bp = null; for (let i = 0; i <= 200; i++) { const q = P.at(i / 200), dd = Math.hypot(q.p[0] - n.pos[0], q.p[2] - n.pos[2]); if (dd < bd) { bd = dd; bp = q.p; } }
@@ -444,6 +444,48 @@
         this.extraDyn = dynExtra;
       });
       groups.forEach(G2 => G2.extra.forEach((e, i) => this.advPick.push([e.node, 'Fan von ' + G2.w.key, 1.6]))); }
+
+    // ===== Cheerleading-Team bei Esteban: Basket Toss (Flyer wird in die Luft geworfen) und Pompon-Tänzerinnen =====
+    { const EG = (this.carryGroups || [])[0]; if (EG) {
+      const UNI = { suit: '#c1121f', suit2: '#ffffff', pattern: 'racing', hat: 'none', pants: '#ffffff' }, HC = ['#d9b45a', '#3b2a1e', '#8a3b1f', '#1d1a17', '#6b4423', '#d9b45a', '#3b2a1e', '#1d1a17'], SKC = ['#f2c9a8', '#c98e62', '#e8b48f', '#9a6440', '#f6d3b3', '#e8b48f', '#6b4126', '#f2c9a8'];
+      const squad = dyn(new Node()); squad.hide = true; let si = 0;
+      const girl = (kind, u, v, sc, pom) => { const i = si++, p = Mo.person({ ...UNI, hair: i % 2 ? 'ponytail' : 'bun', hairColor: HC[i % 8], skin: SKC[i % 8] }, kind); p.scl = [sc, sc, sc]; p.pos = [u, 0, v]; p.cull = 2.5;
+        p.anim.bob.add(N(G.cyl(.2, .34, .26, 12), '#ffffff', 0, .56, 0), N(G.cyl(.205, .345, .05, 12), '#c1121f', 0, .44, 0));                               // Faltenrock
+        p.anim.head.add(N(G.sphere(.06, 6, 4), '#ffffff', -.12, .52, 0).scale(.6, .8, 1.6));                                                        // Haarschleife
+        if (pom) for (const sd of [-1, 1]) { const pm = new Node().at(.06, .62, sd * .38); for (let k = 0; k < 7; k++) pm.add(N(G.sphere(.075, 6, 4), k % 2 ? '#ffffff' : '#ffd23f', Math.cos(k) * .06, Math.sin(k * 1.7) * .06, Math.sin(k) * .06)); p.anim.upper.add(pm); }
+        squad.add(p); return p; };
+      // Stunt-Gruppe: zwei Bases (Korb), eine Back-Base, ein Flyer
+      const b1 = girl('cheer', 0, .32, 1), b2 = girl('cheer', 0, -.32, 1), bk = girl('cheer', -.55, 0, 1.03), fly = girl('cheer', 0, 0, .86, true);
+      b1.rot = [0, -PI / 2 + .2, 0]; b2.rot = [0, PI / 2 - .2, 0];
+      // Pompon-Reihe davor
+      const line = [-1.9, -1.0, 1.0, 1.9].map((v, i) => girl('cheer', 1.4, v, .96, true));
+      let sx = null, sz = null;
+      this.advUpd.push((t, dt) => { const r = EG.r; squad.hide = !r; if (!r) return;
+        const cp = r.node.pos, yaw = r.node.rot[1], c = Math.cos(yaw), s = Math.sin(yaw), u = -7.2, v = 0, tx = cp[0] + u * c + v * s, tz = cp[2] - u * s + v * c;
+        if (sx === null) { sx = tx; sz = tz; } const dx = tx - sx, dz = tz - sz, d = Math.hypot(dx, dz), walk = d > .2;
+        if (walk) { const st = Math.min(d, 2.6 * dt); sx += dx / d * st; sz += dz / d * st; }
+        squad.pos = [sx, this.height(sx, sz), sz]; squad.rot = [0, yaw, 0];                        // Blick zur Sänfte (+X)
+        if (this.extraDyn) this.extraDyn.push([sx, sz, 1.4, null], [sx + 1.4 * c, sz - 1.4 * s, 1.9, null]);   // Wanderer und Tiere weichen dem Team aus
+        if (walk) { [b1, b2, bk, fly, ...line].forEach((p, i) => { Mo.animatePerson(p, t + i, true, 0, 0); }); fly.pos = [0, 0, 0]; fly.rot = [0, 0, 0]; return; }
+        // Basket Toss: Laden (Dip) – Wurf mit Toe-Touch oder Schraube – Cradle-Fang – zurück in den Stand
+        const CY = 5.2, k = Math.floor(t / CY), f = (t % CY) / CY * CY, twist = k % 2 === 1, LIFT = 1.55;
+        let fy = LIFT, frx = 0, fry = 0, legSplit = 0, dip = 0, armsUp = 1;
+        if (f < .7) { dip = Math.sin(f / .7 * PI) * .18; fy = LIFT - dip; }                                       // Laden
+        else if (f < 2.05) { const q = (f - .7) / 1.35; fy = LIFT + 4 * 2.2 * q * (1 - q); if (twist) fry = q * PI * 2; else legSplit = Math.sin(q * PI) > .6 ? 1 : 0; armsUp = 1; }   // Flug
+        else if (f < 2.6) { const q = (f - 2.05) / .55; fy = LIFT - .55 * Math.sin(q * PI * .5); frx = q * PI / 2 * .9; dip = .12 * Math.sin(q * PI); }   // Cradle
+        else if (f < 3.4) { const q = (f - 2.6) / .8; fy = LIFT - .55 + .55 * q; frx = (1 - q) * PI / 2 * .9; }                                      // zurück in den Stand
+        fly.pos = [0, fy * (1 / 1), 0]; fly.rot = [frx, fry, 0];
+        Mo.animatePerson(fly, t, false, 0, 0); fly.anim.bob.pos[1] = 0;
+        fly.anim.legs.forEach(l => { l.rot = [legSplit ? (l.pos[2] > 0 ? -1.35 : 1.35) : 0, 0, legSplit ? .35 : 0]; });
+        for (const p of [b1, b2, bk]) { Mo.animatePerson(p, t, false, 0, 0); p.anim.bob.pos[1] = -dip; }
+        // Pompon-Reihe: synchrone Choreo (Sprünge, Kicks, Armbewegungen)
+        const beat = Math.floor(t * 1.6) % 8;
+        line.forEach((p, i) => { Mo.animatePerson(p, t * 1.0, false, beat < 2 ? 1 : 0, 0); const A = p.anim;
+          A.upper.rot = [beat === 2 || beat === 3 ? Math.sin(t * 10) * .35 : beat === 6 ? .3 * (i % 2 ? 1 : -1) : 0, 0, 0];
+          A.legs.forEach((l, j) => { l.rot[2] = beat === 4 && j === 0 ? 1.4 : beat === 5 && j === 1 ? 1.4 : 0; });
+          p.rot = [0, beat === 7 ? (t * 8) % (PI * 2) : 0, 0]; }); });
+      this.advUpd.push(bubbleFor(this, () => EG.r && squad.pos ? [squad.pos[0], squad.pos[1] + 2.6, squad.pos[2]] : null, ['Go Esteban, go! 📣', 'E-S-T-E-B-A-N! 🎉', 'Gimme an E! 📣', 'Hopp Esteban! ⭐'], 9, 4, 1));
+      this.advPick.push([fly, 'Cheerleaderin (Flyer)', 1.6]); focus('cheer', squad, 'Cheerleading bei Esteban'); } }
 
     // ===== Muskelprotze beim Bauernhof (ganzjährig) =====
     if (this.farm) { const F = this.farm, SK = '#d9a07a', ts = this.path.at(.5);
