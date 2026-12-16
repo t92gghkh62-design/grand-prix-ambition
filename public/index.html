@@ -505,7 +505,7 @@ function renderTicker() {
 // ---------- 3D-Welt ----------
 let forest = null, selected = null;
 try {
-  forest = new Forest($('#c3d'), $('#layer'), { clockEl: $('#clock'), onCam: w => camBtns(w), onSelect: id => { selected = id; renderCard(); musicFor(id); } });
+  forest = new Forest($('#c3d'), $('#layer'), { clockEl: $('#clock'), onCam: w => camBtns(w), onSelect: id => { selected = id; renderCard(); } });
   window.__forest = forest;
   $('#clock').onclick = () => toast(forest.toggleTimelapse() ? '⏩ Zeitraffer: ein ganzer Tag in einer Minute' : '🕐 Zurück zur echten Zeit in Bern');
 } catch (e) { console.warn(e); $('#nogl').style.display = 'grid'; $('.camctl').style.display = 'none'; $('#hint3d').style.display = 'none'; $('#clock').style.display = 'none'; }
@@ -712,7 +712,7 @@ $('#cOk').onclick = async () => {
 
 // ---------- Effekte ----------
 $('#soundBtn').textContent = sound ? '🔊' : '🔇';
-$('#soundBtn').onclick = () => { sound = !sound; ls.set('gp_sound', sound ? 'on' : 'off'); $('#soundBtn').textContent = sound ? '🔊' : '🔇'; if (!sound && typeof stopOro === 'function') stopOro(); if (!sound && typeof chantStop === 'function') chantStop(); };
+$('#soundBtn').onclick = () => { sound = !sound; ls.set('gp_sound', sound ? 'on' : 'off'); $('#soundBtn').textContent = sound ? '🔊' : '🔇'; };
 let actx;
 function vroom(big) { if (!sound) return;
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)();
@@ -722,87 +722,6 @@ function vroom(big) { if (!sound) return;
     else { o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(260, t + .35); o.frequency.exponentialRampToValueAtTime(140, t + .6); }
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .05); g.gain.exponentialRampToValueAtTime(.0001, t + (big ? .8 : .65));
     o.connect(f).connect(g).connect(actx.destination); o.start(t); o.stop(t + .9); } catch {} }
-// ---------- Sprechchöre für Esteban (EEE): hörbar, solange Esteban angetippt ist oder die Kamera seinem Fahrzeug folgt ----------
-// Vorsängerin (Cheerleaderin) ruft, die Fan-Masse antwortet – Sprachausgabe des Browsers plus Jubel- und Klatschgeräusche.
-const CHANT = [['L', 'Go Esteban, go!'], ['C', 'Go Esteban, go!'], ['L', 'Go Esteban, go!'], ['C', 'Go Esteban, go!'],
-  ['L', 'Gib mir ein E!'], ['C', 'Eeh!'], ['L', 'Gib mir ein S!'], ['C', 'Ess!'], ['L', 'Gib mir ein T!'], ['C', 'Teh!'], ['L', 'Gib mir ein E!'], ['C', 'Eeh!'],
-  ['L', 'Gib mir ein B!'], ['C', 'Beh!'], ['L', 'Gib mir ein A!'], ['C', 'Aah!'], ['L', 'Gib mir ein N!'], ['C', 'Enn!'], ['L', 'Was gibt das?'], ['C', 'Esteban!'],
-  ['L', 'Ich hör nichts!'], ['C', 'Esteban!'], ['L', 'Lauter!'], ['C', 'ESTEBAN!'], ['K', ''], ['C', 'Hopp Esteban, hopp hopp hopp!'], ['K', '']];
-let chant = { on: false, i: 0, timer: 0, voiceL: null, voiceC: null };
-function estebanId() { const p = S && S.people.find(x => String((x.look && x.look.initials) || '').toUpperCase() === 'EEE' || /esteban/i.test(x.name || '')); return p && p.id; }
-function chantWanted() { const id = estebanId(); if (!id || !sound) return false; return selected === id || (forest && forest.mode === 'follow' && forest.followId === id); }
-function pickVoices() { const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [], de = vs.filter(v => /^de/i.test(v.lang));
-  const fem = de.find(v => /female|frau|hedda|katja|anna|petra|marlene|vicki|helena|google deutsch/i.test(v.name)) || de[0] || vs[0] || null;
-  chant.voiceL = fem; chant.voiceC = de.find(v => v !== fem) || fem; }
-function crowdRoar(len, claps) { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
-  const A = actx, t = A.currentTime, n = A.createBufferSource(), b = A.createBuffer(1, A.sampleRate * (len + .3), A.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (.6 + .4 * Math.sin(i / A.sampleRate * 23));
-  const bp = A.createBiquadFilter(), g = A.createGain(); bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = .5; n.buffer = b;
-  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .08); g.gain.setValueAtTime(.14, t + len); g.gain.exponentialRampToValueAtTime(.0001, t + len + .3); n.connect(bp).connect(g).connect(A.destination); n.start(t); n.stop(t + len + .35);
-  for (let k = 0; k < (claps || 0); k++) { const tk = t + k * .32, c = A.createBufferSource(), cg = A.createGain(), hp = A.createBiquadFilter(); c.buffer = b; hp.type = 'highpass'; hp.frequency.value = 1500;
-    cg.gain.setValueAtTime(.5, tk); cg.gain.exponentialRampToValueAtTime(.001, tk + .07); c.connect(hp).connect(cg).connect(A.destination); c.start(tk, Math.random() * .2); c.stop(tk + .08); } } catch {} }
-function say(text, who, done) { const ss = window.speechSynthesis; if (!ss) { setTimeout(done, 900); return; }
-  const u = new SpeechSynthesisUtterance(text); u.lang = 'de-CH'; const crowd = who === 'C';
-  u.voice = crowd ? chant.voiceC : chant.voiceL; if (u.voice) u.lang = u.voice.lang; u.rate = crowd ? 1.05 : 1.15; u.pitch = crowd ? .75 : 1.45; u.volume = 1;
-  let fired = false; const fin = () => { if (fired) return; fired = true; done(); }; u.onend = fin; u.onerror = fin; setTimeout(fin, 4500);
-  if (crowd) crowdRoar(Math.max(.6, text.length * .07), 0); ss.speak(u); }
-function chantStep() { if (!chant.on) return; const [who, text] = CHANT[chant.i % CHANT.length]; chant.i++;
-  if (who === 'K') { crowdRoar(1.6, 6); chant.timer = setTimeout(chantStep, 2100); return; }
-  say(text, who, () => { if (chant.on) chant.timer = setTimeout(chantStep, who === 'L' ? 120 : 420); }); }
-function chantStart() { if (chant.on) return; chant.on = true; chant.i = 0; pickVoices(); toast('📣 Sprechchöre für Esteban – solange du ihm folgst'); try { speechSynthesis.cancel(); } catch {} crowdRoar(1.2, 4); chant.timer = setTimeout(chantStep, 900);
-  if (!window.speechSynthesis) toast('📣 Dieser Browser kann keine Sprachausgabe – nur Jubel'); }
-function chantStop() { if (!chant.on) return; chant.on = false; clearTimeout(chant.timer); try { speechSynthesis.cancel(); } catch {} }
-if (window.speechSynthesis) speechSynthesis.onvoiceschanged = pickVoices;
-setInterval(() => { const w = chantWanted(); if (w && !chant.on) chantStart(); else if (!w && chant.on) chantStop(); }, 400);
-document.addEventListener('visibilitychange', () => { if (document.hidden) chantStop(); });
-
-// ---------- Nordmazedonische Volksmusik (Oro im 7/8-Takt, 3+2+2) – erklingt beim Antippen von AA ----------
-// Eigene Komposition im traditionellen Stil: Zurla-Melodie mit Zurla-Bordun auf dem Grundton, Tapan-Trommel (Dum/Tek).
-let oro = null;
-function musicFor(id) {
-  const p = S && S.people.find(x => x.id === id), ini = p && String((p.look && p.look.initials) || '').toUpperCase();
-  if (ini !== 'AA') { if (oro) stopOro(); return; }
-  if (oro && oro.id === id) { stopOro(); toast('🎶 Musik aus'); return; }
-  if (!sound) { toast('🔇 Ton ist aus – oben rechts einschalten, dann nochmals auf AA tippen'); return; }
-  playOro(id); toast('🎶 Lesnoto oro – nordmazedonische Volksmusik für AA (nochmals tippen = aus)');
-}
-function stopOro() { if (!oro) return; const o = oro; oro = null; if (forest) forest.musicFor = null;
-  try { const t = actx.currentTime; o.master.gain.cancelScheduledValues(t); o.master.gain.setValueAtTime(o.master.gain.value, t); o.master.gain.linearRampToValueAtTime(0, t + .6); setTimeout(() => { try { o.nodes.forEach(n => n.stop && n.stop()); o.master.disconnect(); } catch {} }, 800); } catch {} }
-function playOro(id) {
-  stopOro();
-  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch { return; }
-  const A = actx, t0 = A.currentTime + .08, E = .19, BAR = 7 * E, D4 = 293.66, f = s => D4 * Math.pow(2, s / 12), nodes = [];
-  const master = A.createGain(), comp = A.createDynamicsCompressor(); master.gain.value = 0; master.gain.linearRampToValueAtTime(.55, t0 + .5); master.connect(comp).connect(A.destination);
-  // Melodie: [Halbton über D, Achtel] je Takt (Summe 7); Tonleiter D Es Fis G A B C (Hidschas)
-  const BARS = [[[7,3],[8,2],[7,2]],[[5,3],[4,2],[5,2]],[[7,1],[8,1],[10,1],[12,2],[10,2]],[[8,3],[7,4]],
-    [[7,3],[8,2],[10,2]],[[8,3],[7,2],[5,2]],[[4,1],[5,1],[4,1],[1,2],[4,2]],[[0,7]],
-    [[12,3],[13,2],[12,2]],[[10,3],[8,2],[10,2]],[[12,1],[13,1],[12,1],[10,2],[8,2]],[[7,7]],
-    [[7,3],[8,2],[7,2]],[[5,1],[7,1],[5,1],[4,2],[5,2]],[[4,3],[1,2],[4,2]],[[0,7]]];
-  const REP = 2, total = BARS.length * REP * BAR;
-  // Zurla (Melodie): Sägezahn + Rechteck, Bandpass, Vibrato
-  const zo1 = A.createOscillator(), zo2 = A.createOscillator(), zbp = A.createBiquadFilter(), zlp = A.createBiquadFilter(), zg = A.createGain(), vib = A.createOscillator(), vibg = A.createGain();
-  zo1.type = 'sawtooth'; zo2.type = 'square'; zo2.detune.value = 7; zbp.type = 'bandpass'; zbp.frequency.value = 1300; zbp.Q.value = .9; zlp.type = 'lowpass'; zlp.frequency.value = 4200;
-  vib.frequency.value = 5.6; vibg.gain.value = 9; vib.connect(vibg); vibg.connect(zo1.detune); vibg.connect(zo2.detune);
-  const zmix = A.createGain(); zmix.gain.value = .5; zo1.connect(zmix); zo2.connect(zmix); zmix.connect(zbp).connect(zlp).connect(zg).connect(master); zg.gain.value = 0;
-  let t = t0;
-  for (let r = 0; r < REP; r++) for (const bar of BARS) for (const [s, d] of bar) { const dur = d * E, fr = f(s);
-    if (d >= 2) { zo1.frequency.setValueAtTime(f(s + 2), t); zo2.frequency.setValueAtTime(f(s + 2), t); zo1.frequency.setValueAtTime(fr, t + .045); zo2.frequency.setValueAtTime(fr, t + .045); }   // Vorschlag (Verzierung)
-    else { zo1.frequency.setValueAtTime(fr, t); zo2.frequency.setValueAtTime(fr, t); }
-    zg.gain.setValueAtTime(.02, t); zg.gain.linearRampToValueAtTime(.34, t + .025); zg.gain.setValueAtTime(.3, t + dur - .035); zg.gain.linearRampToValueAtTime(.06, t + dur); t += dur; }
-  zg.gain.linearRampToValueAtTime(0, t + .3);
-  // Bordun (zweite Zurla) auf dem Grundton D
-  const dr = A.createOscillator(), drf = A.createBiquadFilter(), drg = A.createGain(); dr.type = 'sawtooth'; dr.frequency.value = D4 / 2; drf.type = 'lowpass'; drf.frequency.value = 900; drg.gain.value = 0;
-  drg.gain.linearRampToValueAtTime(.11, t0 + .6); drg.gain.setValueAtTime(.11, t0 + total - .5); drg.gain.linearRampToValueAtTime(0, t0 + total + .3); dr.connect(drf).connect(drg).connect(master);
-  // Tapan: Dum (tief) auf 1, 4, 6 – Tek (Rute) dazwischen; Rauschpuffer für den Anschlag
-  const nb = A.createBuffer(1, A.sampleRate * .3, A.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-  const dum = tt => { const o = A.createOscillator(), g = A.createGain(); o.frequency.setValueAtTime(95, tt); o.frequency.exponentialRampToValueAtTime(48, tt + .22); g.gain.setValueAtTime(.9, tt); g.gain.exponentialRampToValueAtTime(.001, tt + .32); o.connect(g).connect(master); o.start(tt); o.stop(tt + .35); nodes.push(o);
-    const n = A.createBufferSource(), lp = A.createBiquadFilter(), ng = A.createGain(); n.buffer = nb; lp.type = 'lowpass'; lp.frequency.value = 600; ng.gain.setValueAtTime(.35, tt); ng.gain.exponentialRampToValueAtTime(.001, tt + .08); n.connect(lp).connect(ng).connect(master); n.start(tt); n.stop(tt + .1); nodes.push(n); };
-  const tek = (tt, v) => { const n = A.createBufferSource(), hp = A.createBiquadFilter(), g = A.createGain(); n.buffer = nb; hp.type = 'highpass'; hp.frequency.value = 3200; g.gain.setValueAtTime(v, tt); g.gain.exponentialRampToValueAtTime(.001, tt + .05); n.connect(hp).connect(g).connect(master); n.start(tt); n.stop(tt + .06); nodes.push(n); };
-  for (let b = 0; b < BARS.length * REP; b++) { const tb = t0 + b * BAR; dum(tb); dum(tb + 3 * E); dum(tb + 5 * E); for (const k of [1, 2, 4, 6]) tek(tb + k * E, k === 2 || k === 4 ? .22 : .13); }
-  [zo1, zo2, vib, dr].forEach(o => { o.start(t0); o.stop(t0 + total + .5); nodes.push(o); });
-  oro = { id, master, nodes }; if (forest) forest.musicFor = id;
-  setTimeout(() => { if (oro && oro.master === master) { oro = null; if (forest) forest.musicFor = null; } }, (total + .8) * 1000);
-}
 let tT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tT); tT = setTimeout(() => t.classList.remove('show'), 2600); }
 const cv = $('#fx'), cx = cv.getContext('2d'); let parts = [], raf = 0;
